@@ -21,7 +21,7 @@ This repository holds both generations of Apodix. They live together on purpose:
 | **How it reads a receipt** | On-device Tesseract OCR + hand-written rules (regex) | Vision-language models served locally with vLLM on one 8 GB GPU |
 | **Trust** | Whatever the rules matched | Every field validated (ΑΦΜ checksum, VAT arithmetic, totals) and given a confidence score; uncertain fields go to human review |
 | **Status** | Released, `v1.0.0` | In development |
-| **Folder** | [`v1-android/`](v1-android/) | added at its first milestone |
+| **Folder** | [`v1-android/`](v1-android/) | [`backend/`](backend/), [`evals/`](evals/) |
 
 ## Why a v2
 
@@ -49,6 +49,16 @@ Apodix/
 ├── docker/       v2 serving (vLLM) and services              (from M3)
 ├── mobile/       v2 Expo client                              (from M5)
 └── docs/         v2 architecture, ADRs, experiment reports
+```
+
+## Development (v2)
+
+Requires Python 3.11. No GPU is needed for the unit tests.
+
+```bash
+python3.11 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/ruff check backend evals
+.venv/bin/pytest
 ```
 
 ## Versioning
