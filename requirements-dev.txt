@@ -11,6 +11,10 @@ numpy>=1.26
 opencv-python-headless>=4.10
 pillow>=10.4
 
+# Evaluation (datasets, metrics)
+pyarrow>=17
+pyyaml>=6
+
 # Tests / tooling
 pytest>=8.3
 ruff>=0.6

@@ -6,6 +6,8 @@ on:
     paths:
       - "backend/**"
       - "evals/**"
+      - "scripts/**"
+      - "data/MANIFEST.yaml"
       - "pyproject.toml"
       - "requirements-dev.txt"
       - ".github/workflows/backend-v2.yml"
@@ -14,6 +16,8 @@ on:
     paths:
       - "backend/**"
       - "evals/**"
+      - "scripts/**"
+      - "data/MANIFEST.yaml"
       - "pyproject.toml"
       - "requirements-dev.txt"
       - ".github/workflows/backend-v2.yml"
@@ -41,6 +45,6 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
       - name: Lint
-        run: ruff check backend evals
+        run: ruff check backend evals scripts
       - name: Unit tests
         run: pytest
