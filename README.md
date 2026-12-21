@@ -57,8 +57,14 @@ Requires Python 3.11. No GPU is needed for the unit tests.
 
 ```bash
 python3.11 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/ruff check backend evals
+.venv/bin/ruff check backend evals scripts
 .venv/bin/pytest
+```
+
+Evaluation data (about 450 MB, test splits only) is pinned by commit hash and checksum in [`data/MANIFEST.yaml`](data/MANIFEST.yaml). One command downloads, verifies and converts it:
+
+```bash
+.venv/bin/python scripts/fetch_data.py          # or: --only cord|sroie|greek_lines
 ```
 
 ## Versioning

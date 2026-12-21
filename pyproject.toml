@@ -4,7 +4,7 @@ version = "0.0.0"
 description = "Self-hosted AI receipt understanding for Greek receipts: VLM extraction, rule validation, human review."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "Apache-2.0" }
+license = { text = "MIT" }
 
 [tool.pytest.ini_options]
 pythonpath = ["backend", "."]
