@@ -1,0 +1,41 @@
+# ── Gradle / build output ────────────────────────────────
+.gradle/
+.kotlin/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+output-metadata.json
+
+# ── Local configuration (machine-specific, may contain paths) ──
+local.properties
+
+# ── Signing material & secrets (never commit) ───────────
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+google-services.json
+.env
+.env.*
+*.pem
+*.key
+*.p12
+
+# ── IDEs & editors ──────────────────────────────────────
+.idea/
+*.iml
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ── Private working notes (kept locally, not published) ──
+private-notes/
+
+# ── Release notes live in GitHub Releases, not in the repo ──
+CHANGELOG.md

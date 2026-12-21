@@ -1,10 +1,16 @@
-name: Android CI
+name: Android CI (v1)
 
 on:
   push:
     branches: [ main ]
+    paths:
+      - "v1-android/**"
+      - ".github/workflows/android-v1.yml"
   pull_request:
     branches: [ main ]
+    paths:
+      - "v1-android/**"
+      - ".github/workflows/android-v1.yml"
   workflow_dispatch:
 
 concurrency:
@@ -19,6 +25,9 @@ jobs:
     name: Unit tests & debug build
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: v1-android
 
     steps:
       - name: Check out
@@ -44,11 +53,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-reports
-          path: app/build/reports/tests/
+          path: v1-android/app/build/reports/tests/
           if-no-files-found: ignore
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: apodix-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: v1-android/app/build/outputs/apk/debug/*.apk
