@@ -1,41 +1,57 @@
-# ── Gradle / build output ────────────────────────────────
-.gradle/
-.kotlin/
-build/
-captures/
-.externalNativeBuild/
-.cxx/
-*.apk
-*.aab
-*.ap_
-*.dex
-output-metadata.json
+# Repository-wide rules. Each version can add its own rules in its folder
+# (see v1-android/.gitignore).
 
-# ── Local configuration (machine-specific, may contain paths) ──
-local.properties
-
-# ── Signing material & secrets (never commit) ───────────
-*.jks
-*.keystore
-keystore.properties
-signing.properties
-google-services.json
+# ── Secrets & local configuration (never commit) ────────
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 *.p12
+*.jks
+*.keystore
 
-# ── IDEs & editors ──────────────────────────────────────
+# ── Editors, OS, assistants ─────────────────────────────
 .idea/
-*.iml
 .vscode/
 *.swp
 .DS_Store
 Thumbs.db
+.claude/
+.mcp.json
 
-# ── Private working notes (kept locally, not published) ──
-private-notes/
+# ── Python ──────────────────────────────────────────────
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
 
-# ── Release notes live in GitHub Releases, not in the repo ──
+# ── Data ────────────────────────────────────────────────
+# Datasets are downloaded or generated, never committed. Only the manifest
+# (source, exact revision, licence, checksums) is tracked, so every run can be
+# reproduced. data/real/ holds personal receipts and never leaves the machine.
+/data/*
+!/data/MANIFEST.yaml
+*.sqlite
+*.db
+
+# ── Models ──────────────────────────────────────────────
+# Model weights live in the shared Hugging Face cache (~/.cache/huggingface).
+# /models is only a local shortcut (symlink) to it.
+/models
+hf_cache/
+
+# ── Experiment outputs ──────────────────────────────────
+# Summaries and metrics are tracked; raw per-sample predictions are not.
+evals/reports/**/raw/
+
+# ── Mobile (v2) ─────────────────────────────────────────
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+
+# ── Release notes live in GitHub Releases, not in the repo
 CHANGELOG.md
