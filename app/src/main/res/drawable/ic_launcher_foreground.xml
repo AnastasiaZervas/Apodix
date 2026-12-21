@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Apodix mark: white receipt (dog-eared, perforated) + gold scan line + emerald check badge. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Drop shadow: an offset copy of the receipt shape for clean, realistic depth -->
+    <path
+        android:fillColor="#000000"
+        android:fillAlpha="0.16"
+        android:pathData="M38.5,29 L61.5,29 L70.5,38 L70.5,71 L67.5,75 L64.5,71 L61.5,75 L58.5,71 L55.5,75 L52.5,71 L49.5,75 L46.5,71 L43.5,75 L40.5,71 L37.5,75 L34.5,71 L34.5,33 Q34.5,29 38.5,29 Z"/>
+
+    <!-- Receipt body (white) with a folded top-right corner and perforated bottom edge -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M37,27 L60,27 L69,36 L69,69 L66,73 L63,69 L60,73 L57,69 L54,73 L51,69 L48,73 L45,69 L42,73 L39,69 L36,73 L33,69 L33,31 Q33,27 37,27 Z"/>
+
+    <!-- Folded corner flap (subtle blue-grey) -->
+    <path
+        android:fillColor="#CBDAF0"
+        android:pathData="M60,27 L69,36 L60,36 Z"/>
+
+    <!-- Header text line (sapphire) -->
+    <path
+        android:fillColor="#1565C0"
+        android:fillAlpha="0.85"
+        android:pathData="M40.5,37 L58,37 Q60,37 60,39 Q60,41 58,41 L40.5,41 Q38.5,41 38.5,39 Q38.5,37 40.5,37 Z"/>
+
+    <!-- Gold scan line (the OCR highlight) -->
+    <path android:pathData="M41,46 L64,46 Q66.8,46 66.8,49 Q66.8,52 64,52 L41,52 Q38.2,52 38.2,49 Q38.2,46 41,46 Z">
+        <aapt:attr xmlns:aapt="http://schemas.android.com/aapt" name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="38" android:startY="49" android:endX="67" android:endY="49">
+                <item android:offset="0.0" android:color="#FFFFD54F"/>
+                <item android:offset="1.0" android:color="#FFFFB300"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Two faint body text lines -->
+    <path
+        android:fillColor="#1565C0"
+        android:fillAlpha="0.30"
+        android:pathData="M40.5,57 L56,57 Q57.5,57 57.5,58.5 Q57.5,60 56,60 L40.5,60 Q39,60 39,58.5 Q39,57 40.5,57 Z"/>
+    <path
+        android:fillColor="#1565C0"
+        android:fillAlpha="0.30"
+        android:pathData="M40.5,63 L52,63 Q53.5,63 53.5,64.5 Q53.5,66 52,66 L40.5,66 Q39,66 39,64.5 Q39,63 40.5,63 Z"/>
+
+    <!-- White ring separating the badge from the receipt/background -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M50,72 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 Z"/>
+
+    <!-- Emerald check badge -->
+    <path android:pathData="M52.5,72 a12.5,12.5 0 1 0 25,0 a12.5,12.5 0 1 0 -25,0 Z">
+        <aapt:attr xmlns:aapt="http://schemas.android.com/aapt" name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54" android:startY="60" android:endX="76" android:endY="84">
+                <item android:offset="0.0" android:color="#FF1DD3B0"/>
+                <item android:offset="1.0" android:color="#FF00897B"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- White check mark -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M58.5,72.5 L63,77 L72,66.5"/>
+</vector>

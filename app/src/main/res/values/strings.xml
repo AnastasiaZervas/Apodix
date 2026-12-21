@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Apodix</string>
+    <string name="title_library">Οι Αποδείξεις μου</string>
+    <string name="title_expenses">Τα Έξοδά μου</string>
+    <string name="title_preview">Προεπισκόπηση</string>
+    <string name="title_crop">Περικοπή</string>
+    <string name="title_detail">Λεπτομέρειες</string>
+    
+    <!-- Camera hints -->
+    <string name="camera_hint">Τοποθετήστε την απόδειξη μέσα στο πλαίσιο</string>
+    <string name="crop_hint">Σύρετε τις γωνίες για τέλεια περικοπή</string>
+    
+    <!-- Actions -->
+    <string name="action_scan">ΣΑΡΩΣΗ</string>
+    <string name="action_save">ΑΠΟΘΗΚΕΥΣΗ</string>
+    <string name="action_share">ΚΟΙΝΟΠΟΙΗΣΗ</string>
+    <string name="action_delete">ΔΙΑΓΡΑΦΗ</string>
+    <string name="action_confirm">ΕΠΙΒΕΒΑΙΩΣΗ</string>
+    <string name="action_cancel">ΑΚΥΡΩΣΗ</string>
+    <string name="action_open_pdf">Άνοιγμα PDF</string>
+    <string name="action_search">Αναζήτηση...</string>
+    
+    <!-- Empty State -->
+    <string name="empty_receipts">Δεν υπάρχουν αποδείξεις ακόμα</string>
+    
+    <!-- Expenses and Analytics -->
+    <string name="total_expenses_month">Συνολικά Έξοδα Μήνα</string>
+    <string name="comparison_more">Ξοδέψατε %1$s περισσότερα από τον προηγούμενο μήνα</string>
+    <string name="comparison_less">Εξοικονομήσατε %1$s!</string>
+    <string name="comparison_equal">Ξοδέψατε το ίδιο ποσό με τον προηγούμενο μήνα</string>
+    <string name="receipt_count_format">%1$d αποδείξεις</string>
+    <string name="receipt_count_single">1 απόδειξη</string>
+    
+    <!-- Share Sheet -->
+    <string name="share_title">Κοινοποίηση μέσω...</string>
+    <string name="share_other">Άλλο...</string>
+    
+    <!-- Categories (Greek Names) -->
+    <string name="category_supermarket">Σούπερ Μάρκετ</string>
+    <string name="category_pharmacy">Φαρμακείο</string>
+    <string name="category_gas">Βενζινάδικο</string>
+    <string name="category_cafe">Καφέ / Εστιατόριο</string>
+    <string name="category_medical">Ιατρείο / Υγεία</string>
+    <string name="category_repairs">Επισκευές</string>
+    <string name="category_bills">Λογαριασμοί</string>
+    <string name="category_clothing">Ρούχα</string>
+    <string name="category_other">Άλλο</string>
+    
+    <!-- Form Fields -->
+    <string name="label_category">Κατηγορία</string>
+    <string name="label_description">Περιγραφή</string>
+    <string name="label_amount">Ποσό (€)</string>
+    <string name="label_date">Ημερομηνία</string>
+    
+    <!-- Filters -->
+    <string name="filter_original">Αυθεντικό</string>
+    <string name="filter_bw">Ασπρόμαυρο</string>
+    <string name="filter_bright">Φωτεινό</string>
+    
+    <!-- Dialogs / Errors -->
+    <string name="delete_confirm_title">Διαγραφή Απόδειξης</string>
+    <string name="delete_confirm_msg">Είστε σίγουροι ότι θέλετε να διαγράψετε αυτή την απόδειξη;</string>
+    <string name="error_ocr_failed">Η ανάλυση κειμένου απέτυχε</string>
+    <string name="error_pdf_failed">Η δημιουργία PDF απέτυχε</string>
+    <string name="success_saved">Η απόδειξη αποθηκεύτηκε με επιτυχία!</string>
+    <string name="processing_ocr">Γίνεται ανάλυση απόδειξης (OCR)...</string>
+</resources>
