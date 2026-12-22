@@ -1,0 +1,79 @@
+{
+  "samples": 100,
+  "valid_output": {
+    "value": 1.0,
+    "low": 1.0,
+    "high": 1.0,
+    "n": 100
+  },
+  "all_critical_correct": {
+    "value": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "n": 95
+  },
+  "fields": {
+    "total": {
+      "accuracy": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 95
+      },
+      "score": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 95
+      }
+    },
+    "vat_total": {
+      "accuracy": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 40
+      },
+      "score": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 40
+      }
+    },
+    "items": {
+      "accuracy": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 98
+      },
+      "score": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 98
+      }
+    }
+  },
+  "hallucination_on_absent_fields": {
+    "value": null,
+    "low": null,
+    "high": null,
+    "n": 0
+  },
+  "unsupported_wrong_values": {
+    "value": null,
+    "low": null,
+    "high": null,
+    "n": 0
+  },
+  "breakdowns": {},
+  "latency_s": {
+    "p50": 0.9769789624988334,
+    "p95": 2.5631479319999926,
+    "mean": 1.1563757215902297,
+    "throughput_per_s": 8.55578428587931
+  },
+  "errors": 0
+}

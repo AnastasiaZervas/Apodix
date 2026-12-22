@@ -1,0 +1,395 @@
+{
+  "samples": 400,
+  "valid_output": {
+    "value": 1.0,
+    "low": 1.0,
+    "high": 1.0,
+    "n": 400
+  },
+  "all_critical_correct": {
+    "value": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "n": 400
+  },
+  "fields": {
+    "merchant_name": {
+      "accuracy": {
+        "value": 0.59,
+        "low": 0.49,
+        "high": 0.68,
+        "n": 400
+      },
+      "score": {
+        "value": 0.6919677546084745,
+        "low": 0.6098428651301371,
+        "high": 0.7718729985362848,
+        "n": 400
+      }
+    },
+    "merchant_vat_id": {
+      "accuracy": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 400
+      },
+      "score": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 400
+      }
+    },
+    "issue_date": {
+      "accuracy": {
+        "value": 1.0,
+        "low": 1.0,
+        "high": 1.0,
+        "n": 400
+      },
+      "score": {
+        "value": 1.0,
+        "low": 1.0,
+        "high": 1.0,
+        "n": 400
+      }
+    },
+    "issue_time": {
+      "accuracy": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 364
+      },
+      "score": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 364
+      }
+    },
+    "items": {
+      "accuracy": {
+        "value": 0.02,
+        "low": 0.0,
+        "high": 0.05,
+        "n": 400
+      },
+      "score": {
+        "value": 0.19714257205853222,
+        "low": 0.12868958633958635,
+        "high": 0.2727045853992221,
+        "n": 400
+      }
+    },
+    "vat_breakdown": {
+      "accuracy": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 400
+      },
+      "score": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 400
+      }
+    },
+    "net_total": {
+      "accuracy": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 400
+      },
+      "score": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 400
+      }
+    },
+    "vat_total": {
+      "accuracy": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 400
+      },
+      "score": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 400
+      }
+    },
+    "total": {
+      "accuracy": {
+        "value": 1.0,
+        "low": 1.0,
+        "high": 1.0,
+        "n": 400
+      },
+      "score": {
+        "value": 1.0,
+        "low": 1.0,
+        "high": 1.0,
+        "n": 400
+      }
+    },
+    "payment_method": {
+      "accuracy": {
+        "value": 0.99,
+        "low": 0.97,
+        "high": 1.0,
+        "n": 400
+      },
+      "score": {
+        "value": 0.99,
+        "low": 0.97,
+        "high": 1.0,
+        "n": 400
+      }
+    },
+    "mydata_mark": {
+      "accuracy": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 364
+      },
+      "score": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 364
+      }
+    }
+  },
+  "hallucination_on_absent_fields": {
+    "value": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "n": 72
+  },
+  "unsupported_wrong_values": {
+    "value": 0.2682926829268293,
+    "low": 0.14634146341463414,
+    "high": 0.4146341463414634,
+    "n": 164
+  },
+  "breakdowns": {
+    "severity": {
+      "0": {
+        "n": 100,
+        "all_critical_correct": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "n": 100
+        },
+        "total_accuracy": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "n": 100
+        }
+      },
+      "1": {
+        "n": 100,
+        "all_critical_correct": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "n": 100
+        },
+        "total_accuracy": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "n": 100
+        }
+      },
+      "2": {
+        "n": 100,
+        "all_critical_correct": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "n": 100
+        },
+        "total_accuracy": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "n": 100
+        }
+      },
+      "3": {
+        "n": 100,
+        "all_critical_correct": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "n": 100
+        },
+        "total_accuracy": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "n": 100
+        }
+      }
+    },
+    "layout": {
+      "classic": {
+        "n": 128,
+        "all_critical_correct": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "n": 128
+        },
+        "total_accuracy": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "n": 128
+        }
+      },
+      "columns": {
+        "n": 120,
+        "all_critical_correct": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "n": 120
+        },
+        "total_accuracy": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "n": 120
+        }
+      },
+      "twoline": {
+        "n": 152,
+        "all_critical_correct": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "n": 152
+        },
+        "total_accuracy": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "n": 152
+        }
+      }
+    },
+    "paper_width_chars": {
+      "32": {
+        "n": 180,
+        "all_critical_correct": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "n": 180
+        },
+        "total_accuracy": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "n": 180
+        }
+      },
+      "42": {
+        "n": 220,
+        "all_critical_correct": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "n": 220
+        },
+        "total_accuracy": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "n": 220
+        }
+      }
+    },
+    "font": {
+      "DejaVuSansMono-Bold.ttf": {
+        "n": 116,
+        "all_critical_correct": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "n": 116
+        },
+        "total_accuracy": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "n": 116
+        }
+      },
+      "DejaVuSansMono.ttf": {
+        "n": 108,
+        "all_critical_correct": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "n": 108
+        },
+        "total_accuracy": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "n": 108
+        }
+      },
+      "FreeMonoBold.ttf": {
+        "n": 76,
+        "all_critical_correct": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "n": 76
+        },
+        "total_accuracy": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "n": 76
+        }
+      },
+      "NimbusMonoPS-Bold.otf": {
+        "n": 100,
+        "all_critical_correct": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "n": 100
+        },
+        "total_accuracy": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "n": 100
+        }
+      }
+    }
+  },
+  "latency_s": {
+    "p50": 0.09686397800032864,
+    "p95": 0.3683461190012167,
+    "mean": 0.1270700161998866,
+    "throughput_per_s": 93.48734827366549
+  },
+  "errors": 0
+}
