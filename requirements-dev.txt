@@ -14,6 +14,7 @@ pillow>=10.4
 # Evaluation (datasets, metrics)
 pyarrow>=17
 pyyaml>=6
+rapidfuzz>=3.9
 
 # Tests / tooling
 pytest>=8.3
