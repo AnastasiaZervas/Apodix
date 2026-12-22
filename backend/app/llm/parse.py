@@ -1,0 +1,138 @@
+"""Turn a model's reply into a `ReceiptExtraction`, or say precisely why it cannot.
+
+With guided decoding the reply is already schema-shaped JSON. Without it (models or
+servers that do not support it, and NuExtract's own template format), small models
+wrap JSON in prose or code fences and write numbers the Greek way. The repairs here
+are few, mechanical and the same for every model; anything else is reported as an
+invalid output and scored as one.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any
+
+from pydantic import ValidationError
+
+from app.pipeline.normalize import normalize_vat_id, parse_amount
+from app.schemas import ReceiptExtraction
+
+_THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
+_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
+_DMY_RE = re.compile(r"^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2}|\d{4})$")
+_TIME_RE = re.compile(r"^(\d{1,2})[:.](\d{2})(?::\d{2})?$")
+
+AMOUNT_KEYS = ("net_total", "vat_total", "total")
+
+
+@dataclass
+class Parsed:
+    extraction: ReceiptExtraction | None
+    error: str | None = None
+    repairs: list[str] = field(default_factory=list)  # what had to be fixed; reported, not hidden
+
+
+def _json_object(text: str) -> Any:
+    text = _THINK_RE.sub("", text).strip()
+    text = _FENCE_RE.sub("", text).strip()
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        start, end = text.find("{"), text.rfind("}")
+        if start == -1 or end <= start:
+            raise
+        return json.loads(text[start:end + 1])
+
+
+def _amount(v: Any) -> Any:
+    if isinstance(v, str):
+        return parse_amount(v)
+    return v
+
+
+def _date(v: Any) -> Any:
+    if not isinstance(v, str):
+        return v
+    v = v.strip()
+    m = _DMY_RE.match(v)
+    if m:
+        d, mo, y = (int(x) for x in m.groups())
+        y = y + 2000 if y < 100 else y
+        try:
+            return date(y, mo, d).isoformat()
+        except ValueError:
+            return None
+    return v[:10] if len(v) > 10 and v[4] == "-" else v  # "2026-12-01T00:00:00" -> date part
+
+
+def _time(v: Any) -> Any:
+    if not isinstance(v, str):
+        return v
+    m = _TIME_RE.match(v.strip())
+    return f"{int(m.group(1)):02d}:{m.group(2)}" if m else v
+
+
+def coerce(data: dict[str, Any], repairs: list[str]) -> dict[str, Any]:
+    """Mechanical fixes that do not change meaning. Every fix applied is recorded in `repairs`."""
+    out = dict(data)
+    known = set(ReceiptExtraction.model_fields)
+    extra = sorted(set(out) - known)
+    for k in extra:
+        out.pop(k)
+    if extra:
+        repairs.append(f"dropped unknown keys {extra}")
+    for k in ("items", "vat_breakdown"):
+        if out.get(k) is None and k in out:
+            out[k] = []
+    for k in AMOUNT_KEYS:
+        if isinstance(out.get(k), str):
+            out[k] = _amount(out[k])
+            repairs.append(f"{k} from text")
+    for row in out.get("items") or []:
+        if isinstance(row, dict):
+            for k in ("quantity", "unit_price", "total"):
+                if isinstance(row.get(k), str):
+                    row[k] = _amount(row[k])
+    for row in out.get("vat_breakdown") or []:
+        if isinstance(row, dict):
+            for k in ("rate", "net", "vat"):
+                if isinstance(row.get(k), str):
+                    row[k] = _amount(str(row[k]).replace("%", ""))
+    if isinstance(out.get("merchant_vat_id"), str | int):
+        raw = str(out["merchant_vat_id"])
+        out["merchant_vat_id"] = normalize_vat_id(raw)
+        if out["merchant_vat_id"] != raw:
+            repairs.append("merchant_vat_id normalised")
+    if isinstance(out.get("mydata_mark"), str | int):
+        digits = re.sub(r"\D", "", str(out["mydata_mark"]))
+        out["mydata_mark"] = digits or None
+    if "issue_date" in out:
+        out["issue_date"] = _date(out["issue_date"])
+    if "issue_time" in out:
+        out["issue_time"] = _time(out["issue_time"])
+    for k in ("payment_method", "category"):
+        if isinstance(out.get(k), str):
+            out[k] = out[k].strip().lower() or None
+    return out
+
+
+def parse_extraction(text: str) -> Parsed:
+    if not text.strip():
+        return Parsed(None, "empty output")
+    try:
+        data = _json_object(text)
+    except json.JSONDecodeError as exc:
+        return Parsed(None, f"invalid JSON: {exc.msg} at char {exc.pos}")
+    if not isinstance(data, dict):
+        return Parsed(None, f"expected a JSON object, got {type(data).__name__}")
+    repairs: list[str] = []
+    data = coerce(data, repairs)
+    try:
+        return Parsed(ReceiptExtraction.model_validate(data), None, repairs)
+    except ValidationError as exc:
+        first = exc.errors()[0]
+        where = ".".join(str(p) for p in first["loc"])
+        return Parsed(None, f"schema: {where}: {first['msg']} ({exc.error_count()} errors)", repairs)
