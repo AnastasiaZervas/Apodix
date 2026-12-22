@@ -9,10 +9,13 @@ evals/reports/runs/<run_id>/
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import platform
 import statistics
 import subprocess
+import sys
 import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -85,7 +88,10 @@ class OcrPredictor(Predictor):
         self.name = name
 
     def predict(self, sample: Sample) -> Prediction:
-        return Prediction(sample.id, text=self.engine.read(sample.image.read_bytes()))
+        image = sample.image.read_bytes()
+        # The image hash lets later runs reuse this transcript (OCR engine "cached").
+        return Prediction(sample.id, text=self.engine.read(image),
+                          usage={"image_sha256": hashlib.sha256(image).hexdigest()})
 
     def describe(self) -> dict[str, Any]:
         return self.engine.describe()
@@ -156,6 +162,14 @@ def make_predictor(name: str, task: str, **kwargs: Any) -> Predictor:
 
 # ── Running ─────────────────────────────────────────────────────────────────
 
+def safe_workers(requested: int) -> int:
+    """Never more parallel requests than the machine can take while staying usable: two cores stay free."""
+    cap = max(1, (os.cpu_count() or 2) - 2)
+    if requested > cap:
+        print(f"workers lowered from {requested} to {cap} (keeps two CPU cores free)", file=sys.stderr)
+    return max(1, min(requested, cap))
+
+
 def _timed(predictor: Predictor, sample: Sample) -> Prediction:
     t0 = time.perf_counter()
     try:
@@ -224,16 +238,20 @@ def run(
         raise ValueError(f"{predictor.name} is a {predictor.task} predictor but {dataset} is a {task} dataset")
     samples = load(dataset, data_root=data_root, limit=limit)
     if task == "ocr_page" and not all("text" in s.meta for s in samples):
-        raise ValueError(f"{dataset} has no printed text to score OCR against (only synthetic datasets do)")
+        task = "ocr_transcribe"  # public datasets: no printed text to score against; transcripts are kept for reuse
     fields: list[str] = info["scored_fields"]
 
+    workers = safe_workers(workers)
     t0 = time.perf_counter()
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         predictions = list(pool.map(lambda s: _timed(predictor, s), samples))
     wall = time.perf_counter() - t0
 
-    if task in ("ocr_line", "ocr_page"):
+    if task == "ocr_transcribe":
         scores: list[m.SampleScore] = []
+        summary = {"samples": len(samples)}
+    elif task in ("ocr_line", "ocr_page"):
+        scores = []
         summary = summarize_ocr(samples, predictions) if task == "ocr_line" else summarize_ocr_page(
             samples, predictions, resamples=resamples)
     else:
@@ -412,7 +430,10 @@ def render_summary(r: RunResult, config: dict) -> str:
         "",
     ]
     lat = s.get("latency_s", {})
-    if r.task in ("ocr_line", "ocr_page"):
+    if r.task == "ocr_transcribe":
+        lines += ["Transcripts only: this dataset has no printed text to score OCR against. They are kept in "
+                  "`raw/predictions.jsonl` for the `cached` OCR engine."]
+    elif r.task in ("ocr_line", "ocr_page"):
         if r.task == "ocr_line":
             unit, group, col = "Lines", "Script class", "CER, folded"
             note = "Folded ignores case, accents and repeated spaces."

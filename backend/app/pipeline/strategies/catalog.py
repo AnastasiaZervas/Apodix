@@ -103,3 +103,11 @@ def _paddle_vl(**kwargs: Any):
     from app.pipeline.ocr.paddle_vl import PaddleVlOcrEngine
 
     return PaddleVlOcrEngine(**kwargs)
+
+
+@register_ocr("cached")
+def _cached(**kwargs: Any):
+    """Transcripts replayed from earlier OCR runs (runs=[run ids]), matched by image hash."""
+    from app.pipeline.ocr.cached import CachedOcrEngine
+
+    return CachedOcrEngine(**kwargs)

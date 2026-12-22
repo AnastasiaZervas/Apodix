@@ -55,3 +55,6 @@ mobile/dist/
 
 # ── Release notes live in GitHub Releases, not in the repo
 CHANGELOG.md
+
+# Smoke runs of the experiment matrix (plumbing checks, not results)
+evals/reports/runs/*-smoke/
