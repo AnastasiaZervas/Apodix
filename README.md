@@ -21,13 +21,19 @@ This repository holds both generations of Apodix. They live together on purpose:
 | **How it reads a receipt** | On-device Tesseract OCR + hand-written rules (regex) | Vision-language models served locally with vLLM on one 8 GB GPU |
 | **Trust** | Whatever the rules matched | Every field validated (ΑΦΜ checksum, VAT arithmetic, totals) and given a confidence score; uncertain fields go to human review |
 | **Status** | Released, `v1.0.0` | In development |
-| **Folder** | [`v1-android/`](v1-android/) | added at its first milestone |
+| **Folder** | [`v1-android/`](v1-android/) | [`backend/`](backend/), [`evals/`](evals/) |
 
 ## Why a v2
 
 v1 works well on the receipts its rules were written for, but rule-based extraction breaks on new layouts, faded thermal paper and skewed photos. v2 replaces the rules with AI models running entirely on local hardware, so receipts never leave the machine.
 
 The choice of model and pipeline is measured, not guessed. Every candidate architecture (OCR + rules, OCR → LLM, end-to-end vision-language model, and a model cross-checked by an independent OCR) is evaluated on the same datasets with the same metrics, with v1's logic as the baseline. The decision is recorded as an architecture decision record (ADR), together with the experiment reports.
+
+## Experiments
+
+| ID | Question | Result |
+|---|---|---|
+| [EXP-000](docs/experiments/EXP-000-v1-baseline.md) | How well does v1 read receipts, and why does it fail? | v1 reads 5 of 11 fields. Merchant, date and total are all right on 12 % of synthetic Greek receipts (59 % with perfect OCR), and the total on 2 % of faded photos |
 
 ## Roadmap (v2)
 
@@ -49,6 +55,34 @@ Apodix/
 ├── docker/       v2 serving (vLLM) and services              (from M3)
 ├── mobile/       v2 Expo client                              (from M5)
 └── docs/         v2 architecture, ADRs, experiment reports
+```
+
+## Development (v2)
+
+Requires Python 3.11. No GPU is needed for the unit tests.
+
+```bash
+python3.11 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/ruff check backend evals scripts
+.venv/bin/pytest
+```
+
+Evaluation data (about 450 MB, test splits only) is pinned by commit hash and checksum in [`data/MANIFEST.yaml`](data/MANIFEST.yaml). One command downloads, verifies and converts it:
+
+```bash
+.venv/bin/python scripts/fetch_data.py          # or: --only cord|sroie|greek_lines
+```
+
+No public dataset of Greek receipts exists, so v2 also generates one: GR-SynthReceipts, synthetic receipts with exact ground truth (valid ΑΦΜ, VAT analysis, ΜΑΡΚ and QR), each rendered at four degradation levels from a clean scan to a faded, creased photo:
+
+```bash
+.venv/bin/python scripts/generate_gr_synth.py     # dev: 25 receipts, test: 100 (x4 levels)
+```
+
+Evaluate a strategy on a dataset. Every run writes a report (`summary.md`, `metrics.json`, and `config.json` with the commit, dataset revision and settings) to `evals/reports/runs/`. The reference predictors `oracle` (returns the ground truth, must score 100 %) and `empty` (must score 0 %) check the harness itself:
+
+```bash
+.venv/bin/python evals/run_eval.py --strategy oracle --dataset gr_synth_test
 ```
 
 ## Versioning

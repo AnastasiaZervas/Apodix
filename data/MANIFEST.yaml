@@ -1,0 +1,56 @@
+# Evaluation datasets: what is downloaded, from where, at which exact revision.
+#
+# This file is the only tracked thing under data/. `scripts/fetch_data.py`
+# downloads every file listed here into data/raw/<name>/<revision[:12]>/,
+# verifies its size and sha256, and converts it into data/processed/<name>/.
+# Pinning the commit hash (not a branch) means a run in a year uses exactly
+# the same bytes as a run today.
+#
+# Only test splits are fetched: nothing here is used for training.
+
+datasets:
+  cord:
+    title: CORD v2 (Consolidated Receipt Dataset)
+    repo: naver-clova-ix/cord-v2
+    revision: 7f0115a4b758a71d6473b8d085751692da2fef98
+    license: CC-BY-4.0
+    homepage: https://github.com/clovaai/cord
+    role: >
+      Key-information extraction on 100 real phone photos of Indonesian
+      receipts (line items, tax, total). Merchant and date are anonymised in
+      the source, so only amounts and items are scored.
+    split: test
+    files:
+      - path: data/test-00000-of-00001-9c204eb3f4e11791.parquet
+        size: 234202795
+        sha256: 51c65f1788faff392abe2a0b55b023eb23e9be551c509138eaa3a832514224e7
+
+  sroie:
+    title: SROIE 2019, de-duplicated (ICDAR 2019 Robust Reading Challenge, task 3)
+    repo: rth/sroie-2019-v2
+    revision: ede4bd3cd7e687bd5580d0e3f52cda1b4e9bac1c
+    license: ICDAR 2019 SROIE terms (research use); dataset card states CC-BY-2.0
+    homepage: https://rrc.cvc.uab.es/?ch=13
+    role: >
+      Key-information extraction on 347 scanned Malaysian receipts: company,
+      date, address, total.
+    split: test
+    files:
+      - path: data/test-00000-of-00001.parquet
+        size: 182810878
+        sha256: 695057e834bc72fdd84c2f09d0a7e93ecdd439cbda16318bc17eb1d0a5e9a893
+
+  greek_lines:
+    title: Greek OCR lines v0.5, seal04 test split
+    repo: fffoivos/greek-ocr-lines
+    revision: 996c88c6b1f83338e02991aee8d451247568f1df  # tag v0.5
+    license: CC-BY-4.0 (line crops keep their source archives' terms)
+    homepage: https://huggingface.co/datasets/fffoivos/greek-ocr-lines
+    role: >
+      Character error rate of OCR engines on 2,253 printed Greek text lines,
+      a test split never used for model selection by its authors.
+    split: seal04_test
+    files:
+      - path: data/real/seal04_test/seal04_test-part-000000.parquet
+        size: 33006902
+        sha256: 1142d94ac56ec52361ecfb0c40ce47acda2461d18d9828b7d750b238c2736eb9

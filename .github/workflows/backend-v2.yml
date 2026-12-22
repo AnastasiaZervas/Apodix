@@ -1,0 +1,54 @@
+name: Backend CI (v2)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "backend/**"
+      - "evals/**"
+      - "scripts/**"
+      - "data/MANIFEST.yaml"
+      - "v1-android/app/src/main/assets/tessdata/**"
+      - "pyproject.toml"
+      - "requirements-dev.txt"
+      - ".github/workflows/backend-v2.yml"
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "backend/**"
+      - "evals/**"
+      - "scripts/**"
+      - "data/MANIFEST.yaml"
+      - "v1-android/app/src/main/assets/tessdata/**"
+      - "pyproject.toml"
+      - "requirements-dev.txt"
+      - ".github/workflows/backend-v2.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint & unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install Tesseract
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check backend evals scripts
+      - name: Unit tests
+        run: pytest
