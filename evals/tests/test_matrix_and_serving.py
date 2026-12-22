@@ -46,13 +46,14 @@ def test_every_profile_has_a_ram_limit_and_a_bounded_image_cache():
     assert serve.profile("paddle-vl")["ram_gb"] == 6 and serve.profile("nuextract3")["ram_gb"] == 7
 
 
-def test_server_does_not_start_when_the_desktop_would_run_short_of_ram(tmp_path):
+def test_ram_limit_adapts_to_what_is_free(tmp_path):
     meminfo = tmp_path / "meminfo"
     meminfo.write_text("MemTotal:       16106236 kB\nMemAvailable:    9437184 kB\n")
     assert serve.ram_available_gb(meminfo) == pytest.approx(9.0)
-    serve.check_ram(7, available_gb=8.0)  # 7 + 1.0 margin fits
-    with pytest.raises(SystemExit, match=r"Not starting.*7 GB of RAM.*7.9 GB is available \(needs 8.0\)"):
-        serve.check_ram(7, available_gb=7.9)
+    assert serve.plan_ram(6, available_gb=12.0) == 6  # plenty free: the profile's limit
+    assert serve.plan_ram(6, available_gb=6.8) == 5.75  # lowered, 1 GB stays for the desktop
+    with pytest.raises(SystemExit, match="Not starting: only 4.5 GB of RAM is available"):
+        serve.plan_ram(6, available_gb=4.5)
 
 
 def test_resource_peaks_come_from_the_containers_cgroup(monkeypatch, tmp_path):
@@ -70,7 +71,7 @@ def test_resource_peaks_come_from_the_containers_cgroup(monkeypatch, tmp_path):
 def test_docker_command_limits_ram_and_binds_locally():
     cmd = serve.docker_command(serve.profile("qwen35-4b"), 0.8, ram_gb=7, cpus=8)
     joined = " ".join(cmd)
-    assert "--memory 7g --memory-swap 7g" in joined  # hard RAM limit, no swap
+    assert "--memory 7168m --memory-swap 7168m" in joined  # hard RAM limit, no swap
     assert "-p 127.0.0.1:8001:8000" in joined
     assert "--user" in cmd and "--gpu-memory-utilization 0.8" in joined
     assert "--revision d3e78b50c727b1f34802f440ca84b25781625352" in joined

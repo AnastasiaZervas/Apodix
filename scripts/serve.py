@@ -126,11 +126,11 @@ def stop(quiet: bool = False) -> None:
     time.sleep(2)
 
 
-def docker_command(p: dict[str, Any], utilization: float, ram_gb: int, cpus: int) -> list[str]:
+def docker_command(p: dict[str, Any], utilization: float, ram_gb: float, cpus: int) -> list[str]:
     return [
         "run", "-d", "--name", CONTAINER, "--gpus", "device=0",
         "-p", f"127.0.0.1:{PORT}:8000",
-        "--memory", f"{ram_gb}g", "--memory-swap", f"{ram_gb}g",  # equal values: no swap for the container
+        "--memory", f"{round(ram_gb * 1024)}m", "--memory-swap", f"{round(ram_gb * 1024)}m",  # equal: no swap
         "--cpus", str(cpus), "--shm-size", "2g",
         # Run as the desktop user, so downloaded models in the shared cache are not owned by root.
         "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp", "-e", "HF_HOME=/hf",
@@ -145,6 +145,7 @@ def docker_command(p: dict[str, Any], utilization: float, ram_gb: int, cpus: int
 
 
 RAM_MARGIN_GB = 1.0  # what the desktop keeps on top of the container's limit (8 GB of swap behind it)
+MIN_RAM_GB = 4.0  # below this vLLM cannot even start
 CGROUP_ROOT = Path("/sys/fs/cgroup")
 
 
@@ -155,13 +156,17 @@ def ram_available_gb(meminfo: Path = Path("/proc/meminfo")) -> float:
     raise SystemExit("cannot read MemAvailable from /proc/meminfo")
 
 
-def check_ram(ram_gb: int, available_gb: float) -> None:
-    """The container's hard limit only protects the desktop if that much RAM is actually free:
-    otherwise desktop + container together can still push the machine into swap."""
-    if available_gb < ram_gb + RAM_MARGIN_GB:
+def plan_ram(profile_gb: float, available_gb: float) -> float:
+    """The container's hard RAM limit: the profile's limit, lowered to what is free now minus a
+    margin for the desktop. The limit is what protects the desktop: if vLLM needs more, the kernel
+    kills the container (reported as out of memory), never a desktop program. Refuses only when
+    not even MIN_RAM_GB is free."""
+    limit = min(float(profile_gb), (available_gb - RAM_MARGIN_GB) // 0.25 * 0.25)
+    if limit < MIN_RAM_GB:
         raise SystemExit(
-            f"Not starting: the server may use up to {ram_gb} GB of RAM, but only {available_gb:.1f} GB is "
-            f"available (needs {ram_gb + RAM_MARGIN_GB:.1f}). Close some programs (browser tabs, IDEs) and retry.")
+            f"Not starting: only {available_gb:.1f} GB of RAM is available; the server needs at least "
+            f"{MIN_RAM_GB:.0f} GB plus {RAM_MARGIN_GB:.0f} GB left for the desktop. Close some programs and retry.")
+    return limit
 
 
 def _cgroup_file(container_id: str, name: str, root: Path = CGROUP_ROOT) -> Path | None:
@@ -202,6 +207,11 @@ def ensure_image(image: str) -> None:
         raise SystemExit(f"docker pull {image} failed")
 
 
+def out_of_memory() -> bool:
+    """Whether the kernel killed the server for reaching its RAM limit."""
+    return docker("inspect", "-f", "{{.State.OOMKilled}}", CONTAINER, check=False).stdout.strip() == "true"
+
+
 def wait_ready(timeout_s: float) -> None:
     """Poll /health until it answers. Fail fast if the container dies (e.g. out of memory)."""
     url = f"http://127.0.0.1:{PORT}/health"
@@ -210,7 +220,11 @@ def wait_ready(timeout_s: float) -> None:
     while time.monotonic() - t0 < timeout_s:
         if not running():
             logs = docker("logs", "--tail", "40", CONTAINER, check=False)
+            oom = out_of_memory()
             stop(quiet=True)
+            if oom:
+                raise SystemExit("the server ran out of its RAM limit while starting and was stopped (the desktop "
+                                 "was not affected). Close some programs, or raise the profile's ram_gb.")
             raise SystemExit(f"the server stopped while starting. Last log lines:\n{logs.stdout}{logs.stderr}")
         try:
             with urllib.request.urlopen(url, timeout=3) as r:
@@ -229,20 +243,18 @@ def wait_ready(timeout_s: float) -> None:
     raise SystemExit(f"the server was not ready after {timeout_s:.0f} s and was stopped")
 
 
-def start(name: str, reserve_gb: float, ram_gb: int | None = None, timeout_s: float = 1800,
+def start(name: str, reserve_gb: float, ram_gb: float | None = None, timeout_s: float = 1800,
           dry_run: bool = False) -> dict[str, Any]:
     p = profile(name)
-    ram_gb = ram_gb or p["ram_gb"]
     if not dry_run:
         stop(quiet=True)  # one model at a time
     total, free = gpu_memory_gb() if not dry_run else (8.0, 7.8)
     utilization = plan_memory(p["vram_gb"], total, free, reserve_gb)
-    if not dry_run:
-        check_ram(ram_gb, ram_available_gb())
+    ram_gb = plan_ram(ram_gb or p["ram_gb"], ram_available_gb() if not dry_run else 16.0)
     cpus = max(2, min(8, (os.cpu_count() or 4) - 4))  # the server mostly waits on the GPU
     cmd = docker_command(p, utilization, ram_gb, cpus)
     print(f"{name}: {p['model']}@{p['revision'][:10]}, GPU {free:.1f}/{total:.1f} GB free, "
-          f"vLLM gets {utilization * total:.1f} GB, RAM limit {ram_gb} GB, {cpus} CPUs", file=sys.stderr)
+          f"vLLM gets {utilization * total:.1f} GB, RAM limit {ram_gb:.2f} GB, {cpus} CPUs", file=sys.stderr)
     if dry_run:
         print("docker " + " ".join(cmd))
         return p
@@ -274,7 +286,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("profile")
     s.add_argument("--reserve-gb", type=float, default=DEFAULT_RESERVE_GB,
                    help="GPU memory left free (default 0.5 or APODIX_GPU_RESERVE_GB; 1.2 with monitors on the GPU)")
-    s.add_argument("--ram-gb", type=int, help="hard system-RAM limit for the container (default: the profile's ram_gb)")
+    s.add_argument("--ram-gb", type=float, help="most RAM the container may get (default: the profile's ram_gb)")
     s.add_argument("--timeout", type=float, default=1800, help="seconds to wait (the first start downloads the model)")
     s.add_argument("--dry-run", action="store_true", help="print the docker command, start nothing")
     sub.add_parser("stop")

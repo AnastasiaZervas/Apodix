@@ -154,7 +154,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"   {rid}: {result.summary['samples']} samples, {result.summary.get('errors', 0)} errors, "
                       f"{time.monotonic() - t0:.0f} s", file=sys.stderr)
                 if not done(rid):
-                    raise RuntimeError(f"{rid}: too many failed samples; first error: {first_error(rid)}")
+                    oom = stage.get("serve") and serve.out_of_memory()
+                    oom = " The server ran out of its RAM limit." if oom else ""
+                    raise RuntimeError(f"{rid}: too many failed samples; first error: {first_error(rid)}.{oom}")
             if stage.get("serve"):  # measured, not estimated: the numbers the RAM limits and the ADR use
                 peaks = {"profile": stage["serve"], **serve.resource_peaks()}
                 print(f"   server used: RAM peak {peaks['ram_peak_gb']} GB of {peaks['ram_limit_gb']} GB, "
