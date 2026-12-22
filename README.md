@@ -73,6 +73,12 @@ No public dataset of Greek receipts exists, so v2 also generates one: GR-SynthRe
 .venv/bin/python scripts/generate_gr_synth.py     # dev: 25 receipts, test: 100 (x4 levels)
 ```
 
+Evaluate a strategy on a dataset. Every run writes a report (`summary.md`, `metrics.json`, and `config.json` with the commit, dataset revision and settings) to `evals/reports/runs/`. The reference predictors `oracle` (returns the ground truth, must score 100 %) and `empty` (must score 0 %) check the harness itself:
+
+```bash
+.venv/bin/python evals/run_eval.py --strategy oracle --dataset gr_synth_test
+```
+
 ## Versioning
 
 Tags follow [Semantic Versioning](https://semver.org/): `v1.x` is the Android app and `v2.x` the AI rebuild. Each v2 milestone ships as a pre-release (`v2.0.0-alpha.N`). Release notes are published in [GitHub Releases](https://github.com/AnastasiaZervas/Apodix/releases).

@@ -1,0 +1,363 @@
+"""Run a strategy over a dataset, score it and write a reproducible report.
+
+evals/reports/runs/<run_id>/
+    summary.md             human-readable results with 95 % confidence intervals
+    metrics.json           the same numbers, machine-readable (for comparing runs)
+    config.json            git commit, dataset revision or seed, strategy settings, environment
+    raw/predictions.jsonl  every prediction and its per-field scores (not tracked: large)
+"""
+
+from __future__ import annotations
+
+import json
+import platform
+import statistics
+import subprocess
+import time
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, is_dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from app.pipeline.strategies import OCR_ENGINES, STRATEGIES, ExtractionResult
+from app.schemas import ReceiptExtraction
+
+from evals import metrics as m
+from evals.datasets.common import DATA_ROOT, REPO_ROOT, Sample, load
+
+REPORTS_ROOT = REPO_ROOT / "evals" / "reports" / "runs"
+CODE_PATHS = ("backend", "evals", "scripts", "data/MANIFEST.yaml", "pyproject.toml", "requirements-dev.txt")
+
+
+# ── Predictors: what the runner calls for each sample ───────────────────────
+
+@dataclass
+class Prediction:
+    sample_id: str
+    extraction: dict | None = None  # receipt tasks
+    text: str | None = None  # OCR tasks
+    error: str | None = None
+    latency_s: float = 0.0
+    usage: dict[str, Any] | None = None
+
+
+class Predictor:
+    """Adapter: real strategies only see image bytes; reference predictors may see the gold answer."""
+
+    name: str = "predictor"
+    task: str = "receipt_kie"
+
+    def predict(self, sample: Sample) -> Prediction:
+        raise NotImplementedError
+
+    def describe(self) -> dict[str, Any]:
+        return {"name": self.name}
+
+
+class StrategyPredictor(Predictor):
+    def __init__(self, name: str, **kwargs: Any):
+        self.strategy = STRATEGIES[name](**kwargs)
+        self.name = name
+
+    def predict(self, sample: Sample) -> Prediction:
+        res: ExtractionResult = self.strategy.extract(sample.image.read_bytes())
+        ext = res.extraction.model_dump(mode="json") if res.extraction is not None else None
+        return Prediction(sample.id, extraction=ext, text=res.ocr_text, error=res.error, usage=res.usage)
+
+    def describe(self) -> dict[str, Any]:
+        return self.strategy.describe()
+
+
+class OcrPredictor(Predictor):
+    task = "ocr_line"
+
+    def __init__(self, name: str, **kwargs: Any):
+        self.engine = OCR_ENGINES[name](**kwargs)
+        self.name = name
+
+    def predict(self, sample: Sample) -> Prediction:
+        return Prediction(sample.id, text=self.engine.read(sample.image.read_bytes()))
+
+    def describe(self) -> dict[str, Any]:
+        return self.engine.describe()
+
+
+class OraclePredictor(Predictor):
+    """Returns the gold answer: the harness must score it 100 %. A sanity check, not a baseline."""
+
+    name = "oracle"
+
+    def __init__(self, task: str):
+        self.task = task
+
+    def predict(self, sample: Sample) -> Prediction:
+        if self.task == "ocr_line":
+            return Prediction(sample.id, text=sample.gold["text"])
+        return Prediction(sample.id, extraction=ReceiptExtraction.model_validate(sample.gold).model_dump(mode="json"))
+
+
+class EmptyPredictor(Predictor):
+    """Returns nothing: the lower bound every real strategy must beat."""
+
+    name = "empty"
+
+    def __init__(self, task: str):
+        self.task = task
+
+    def predict(self, sample: Sample) -> Prediction:
+        return Prediction(sample.id, text="") if self.task == "ocr_line" else Prediction(sample.id, extraction={})
+
+
+REFERENCE_PREDICTORS: dict[str, Callable[[str], Predictor]] = {"oracle": OraclePredictor, "empty": EmptyPredictor}
+
+
+def make_predictor(name: str, task: str, **kwargs: Any) -> Predictor:
+    if name in REFERENCE_PREDICTORS:
+        return REFERENCE_PREDICTORS[name](task)
+    if task == "ocr_line":
+        if name not in OCR_ENGINES:
+            raise KeyError(f"unknown OCR engine {name!r}; known: {sorted(OCR_ENGINES) + sorted(REFERENCE_PREDICTORS)}")
+        return OcrPredictor(name, **kwargs)
+    if name not in STRATEGIES:
+        raise KeyError(f"unknown strategy {name!r}; known: {sorted(STRATEGIES) + sorted(REFERENCE_PREDICTORS)}")
+    return StrategyPredictor(name, **kwargs)
+
+
+# ── Running ─────────────────────────────────────────────────────────────────
+
+def _timed(predictor: Predictor, sample: Sample) -> Prediction:
+    t0 = time.perf_counter()
+    try:
+        pred = predictor.predict(sample)
+    except Exception as exc:  # a crash on one sample is a scored failure, not a stopped run
+        pred = Prediction(sample.id, error=f"{type(exc).__name__}: {exc}")
+    pred.latency_s = time.perf_counter() - t0
+    return pred
+
+
+def dataset_info(name: str, data_root: Path = DATA_ROOT) -> dict[str, Any]:
+    for d in (data_root / "processed" / name, data_root / "synthetic" / name):
+        if (d / "INFO.json").exists():
+            return json.loads((d / "INFO.json").read_text(encoding="utf-8"))
+    raise FileNotFoundError(f"no INFO.json for dataset {name!r}")
+
+
+def git_state() -> dict[str, Any]:
+    def run(*args: str) -> str:
+        try:
+            return subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            return ""
+
+    return {
+        "commit": run("rev-parse", "HEAD").strip() or None,
+        # Modified or new files in the code that produced the numbers (not the whole working tree).
+        "dirty": bool(run("status", "--porcelain", "--", *CODE_PATHS).strip()),
+    }
+
+
+@dataclass
+class RunResult:
+    run_id: str
+    dataset: str
+    predictor: str
+    task: str
+    predictions: list[Prediction]
+    scores: list[m.SampleScore]
+    summary: dict[str, Any]
+    wall_s: float
+    out_dir: Path | None = None
+
+
+def _cluster(sample: Sample) -> str:
+    # The four degradation levels of one synthetic receipt are one statistical unit.
+    return f"r{sample.meta['receipt']}" if "receipt" in sample.meta else sample.id
+
+
+def run(
+    predictor: Predictor,
+    dataset: str,
+    *,
+    limit: int | None = None,
+    workers: int = 1,
+    run_id: str | None = None,
+    data_root: Path = DATA_ROOT,
+    reports_root: Path | None = REPORTS_ROOT,
+    resamples: int = 2000,
+) -> RunResult:
+    info = dataset_info(dataset, data_root)
+    task = info.get("task", "receipt_kie")
+    if task != predictor.task:
+        raise ValueError(f"{predictor.name} is a {predictor.task} predictor but {dataset} is a {task} dataset")
+    samples = load(dataset, data_root=data_root, limit=limit)
+    fields: list[str] = info["scored_fields"]
+
+    t0 = time.perf_counter()
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        predictions = list(pool.map(lambda s: _timed(predictor, s), samples))
+    wall = time.perf_counter() - t0
+
+    if task == "ocr_line":
+        scores: list[m.SampleScore] = []
+        summary = summarize_ocr(samples, predictions)
+    else:
+        scores = [
+            m.score_sample(s.id, s.gold, p.extraction, fields, cluster=_cluster(s),
+                           receipt_text=s.meta.get("text"), meta=s.meta)
+            for s, p in zip(samples, predictions, strict=True)
+        ]
+        summary = m.summarize(scores, fields, resamples=resamples)
+        summary["breakdowns"] = breakdowns(scores, resamples=resamples)
+    summary["latency_s"] = latency(predictions, wall)
+    summary["errors"] = sum(p.error is not None for p in predictions)
+
+    run_id = run_id or f"{datetime.now(UTC):%Y%m%d-%H%M%S}-{predictor.name}-{dataset}"
+    result = RunResult(run_id, dataset, predictor.name, task, predictions, scores, summary, wall)
+    if reports_root is not None:
+        result.out_dir = write_report(result, info, predictor, reports_root, limit=limit, workers=workers)
+    return result
+
+
+def summarize_ocr(samples: Sequence[Sample], preds: Sequence[Prediction]) -> dict[str, Any]:
+    rows = [(s.meta.get("script_class", "all"), s.gold["text"], p.text or "") for s, p in zip(samples, preds,
+                                                                                                strict=True)]
+    groups = sorted({r[0] for r in rows})
+
+    def with_ci(folded: bool) -> dict[str, m.Estimate]:
+        out = {g: m.cer_estimate([(gold, pred) for grp, gold, pred in rows if grp == g], folded) for g in groups}
+        out["all"] = m.cer_estimate([(gold, pred) for _, gold, pred in rows], folded)
+        return out
+
+    return {
+        "samples": len(samples),
+        "cer": with_ci(False),
+        "cer_folded": with_ci(True),
+        "groups": {g: sum(1 for r in rows if r[0] == g) for g in groups},
+    }
+
+
+def latency(preds: Sequence[Prediction], wall: float) -> dict[str, float]:
+    lat = sorted(p.latency_s for p in preds)
+    if not lat:
+        return {}
+    p95 = lat[min(len(lat) - 1, round(0.95 * (len(lat) - 1)))]
+    return {"p50": statistics.median(lat), "p95": p95, "mean": statistics.fmean(lat),
+            "throughput_per_s": len(lat) / wall if wall > 0 else float("nan")}
+
+
+def breakdowns(scores: Sequence[m.SampleScore], resamples: int = 2000) -> dict[str, dict[str, Any]]:
+    """All-critical-correct and total accuracy per value of meta keys that explain errors."""
+    out: dict[str, dict[str, Any]] = {}
+    for key in ("severity", "layout", "paper_width_chars", "font"):
+        groups: dict[str, list[m.SampleScore]] = {}
+        for s in scores:
+            if key in s.meta:
+                groups.setdefault(str(s.meta[key]), []).append(s)
+        if len(groups) < 2:
+            continue
+        table = {}
+        for g, members in sorted(groups.items()):
+            crit = [s for s in members if s.all_critical_correct is not None]
+            tot = [s for s in members if "total" in s.fields and not s.fields["total"].absent_in_gold]
+            table[g] = {
+                "n": len(members),
+                "all_critical_correct": m.bootstrap([float(s.all_critical_correct) for s in crit],
+                                                    [s.cluster for s in crit], resamples=resamples),
+                "total_accuracy": m.bootstrap([float(s.fields["total"].correct) for s in tot],
+                                              [s.cluster for s in tot], resamples=resamples),
+            }
+        out[key] = table
+    return out
+
+
+# ── Reporting ───────────────────────────────────────────────────────────────
+
+def _jsonable(o: Any) -> Any:
+    if is_dataclass(o) and not isinstance(o, type):
+        return _jsonable(asdict(o))
+    if isinstance(o, dict):
+        return {str(k): _jsonable(v) for k, v in o.items()}
+    if isinstance(o, list | tuple):
+        return [_jsonable(v) for v in o]
+    if isinstance(o, float) and o != o:  # NaN is not valid JSON
+        return None
+    if isinstance(o, Path):
+        return str(o)
+    return o
+
+
+def write_report(result: RunResult, info: dict, predictor: Predictor, reports_root: Path, **params: Any) -> Path:
+    out = reports_root / result.run_id
+    (out / "raw").mkdir(parents=True, exist_ok=True)
+    config = {
+        "run_id": result.run_id,
+        "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+        "git": git_state(),
+        "dataset": info,
+        "predictor": predictor.describe(),
+        "params": params,
+        "environment": {"python": platform.python_version(), "platform": platform.platform()},
+    }
+    (out / "config.json").write_text(json.dumps(_jsonable(config), ensure_ascii=False, indent=2) + "\n",
+                                     encoding="utf-8")
+    (out / "metrics.json").write_text(json.dumps(_jsonable(result.summary), ensure_ascii=False, indent=2) + "\n",
+                                      encoding="utf-8")
+    by_id = {s.id: s for s in result.scores}
+    with (out / "raw" / "predictions.jsonl").open("w", encoding="utf-8") as fh:
+        for p in result.predictions:
+            row = _jsonable(asdict(p))
+            if p.sample_id in by_id:
+                row["fields"] = _jsonable(by_id[p.sample_id].fields)
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    (out / "summary.md").write_text(render_summary(result, config), encoding="utf-8")
+    return out
+
+
+def render_summary(r: RunResult, config: dict) -> str:
+    s = r.summary
+    ds = config["dataset"]
+    source = f"`{ds.get('repo')}@{str(ds.get('revision'))[:12]}`" if ds.get("repo") else \
+        f"generator v{ds.get('generator_version')}, seed {ds.get('seed')}"
+    git = config["git"]
+    lines = [
+        f"# Run `{r.run_id}`",
+        "",
+        f"- **Predictor:** `{r.predictor}`",
+        f"- **Dataset:** `{r.dataset}` ({source}), {s['samples']} samples",
+        f"- **Code:** `{(git['commit'] or 'unknown')[:12]}`{' (uncommitted changes)' if git['dirty'] else ''}",
+        f"- **Created:** {config['created_utc']}",
+        "",
+        "Values are percentages with 95 % bootstrap confidence intervals in brackets.",
+        "",
+    ]
+    lat = s.get("latency_s", {})
+    if r.task == "ocr_line":
+        lines += ["## Character error rate (lower is better)", "",
+                  "Edits per 100 reference characters. Folded ignores case, accents and repeated spaces.", "",
+                  "| Script class | Lines | CER | CER, folded |", "|---|---:|---:|---:|"]
+        for g, n in s["groups"].items():
+            lines.append(f"| {g} | {n} | {s['cer'][g].fmt()} | {s['cer_folded'][g].fmt()} |")
+        lines.append(f"| **all** | {s['samples']} | **{s['cer']['all'].fmt()}** | **{s['cer_folded']['all'].fmt()}** |")
+    else:
+        lines += [
+            "## Headline", "", "| Metric | Value |", "|---|---:|",
+            f"| Receipts with every critical field correct | {s['all_critical_correct'].fmt()} |",
+            f"| Valid structured output | {s['valid_output'].fmt()} |",
+            f"| Invented a value for a field not on the receipt | {s['hallucination_on_absent_fields'].fmt()} |",
+            f"| Wrong values that appear nowhere on the receipt | {s['unsupported_wrong_values'].fmt()} |",
+            "", "## Per field", "", "| Field | Accuracy | Score | n |", "|---|---:|---:|---:|",
+        ]
+        for name, f in s["fields"].items():
+            lines.append(f"| `{name}` | {f['accuracy'].fmt()} | {f['score'].fmt()} | {f['accuracy'].n} |")
+        for key, table in s.get("breakdowns", {}).items():
+            lines += ["", f"## By {key.replace('_', ' ')}", "", f"| {key} | n | All critical correct | Total correct |",
+                      "|---|---:|---:|---:|"]
+            for g, row in table.items():
+                lines.append(f"| {g} | {row['n']} | {row['all_critical_correct'].fmt()} | "
+                             f"{row['total_accuracy'].fmt()} |")
+    if lat:
+        lines += ["", "## Speed", "", f"- Latency per sample: p50 {lat['p50']:.3f} s, p95 {lat['p95']:.3f} s",
+                  f"- Throughput: {lat['throughput_per_s']:.2f} samples/s", f"- Errors: {s['errors']}"]
+    return "\n".join(lines) + "\n"
