@@ -184,3 +184,4 @@ Setup (NVIDIA driver R595, Container Toolkit, the OCR dependencies) is in [`docs
 |---|---|
 | 2026-12-22 | Experiment defined: 3 CPU OCR engines × Qwen3.5-0.8B and 2B. PaddleOCR-VL and Qwen3.5-4B left out (do not fit next to the embedding model). |
 | 2026-12-22 | Smoke test: the three OCR stages pass. |
+| 2026-12-22 | First GPU stage: the Qwen3.5-0.8B server started in 739 s (including the first download of the weights). Tesseract found no text on 1 of 5 receipts; the runner treated that wrong answer as a crash and failed the stage. Fixed: only crashes make a run unfinished, wrong answers are scored. The stage is rerun after the smoke test. |
