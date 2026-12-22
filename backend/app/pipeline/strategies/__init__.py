@@ -32,3 +32,5 @@ def register_ocr(name: str):
 
 __all__ = ["ExtractionResult", "OcrEngine", "Strategy", "STRATEGIES", "OCR_ENGINES", "register_strategy",
            "register_ocr"]
+
+from app.pipeline.strategies import catalog as _catalog  # noqa: E402,F401  (registers the names)

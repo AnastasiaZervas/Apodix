@@ -110,7 +110,29 @@ class EmptyPredictor(Predictor):
         return Prediction(sample.id, text="") if self.task == "ocr_line" else Prediction(sample.id, extraction={})
 
 
-REFERENCE_PREDICTORS: dict[str, Callable[[str], Predictor]] = {"oracle": OraclePredictor, "empty": EmptyPredictor}
+class V1RulesOnPrintedText(Predictor):
+    """Ablation: v1's rules on the exact printed text of a synthetic receipt, i.e. with a perfect OCR.
+    Separates errors of the rules from errors of reading the image."""
+
+    name = "v1_rules_on_printed_text"
+
+    def __init__(self, task: str):
+        if task != "receipt_kie":
+            raise ValueError(f"{self.name} only applies to receipt datasets")
+
+    def predict(self, sample: Sample) -> Prediction:
+        from app.pipeline.strategies.regex_v1 import parse_text
+
+        if "text" not in sample.meta:
+            raise ValueError("needs the printed text (synthetic datasets only)")
+        return Prediction(sample.id, extraction=parse_text(sample.meta["text"]).model_dump(mode="json"))
+
+
+REFERENCE_PREDICTORS: dict[str, Callable[[str], Predictor]] = {
+    "oracle": OraclePredictor,
+    "empty": EmptyPredictor,
+    "v1_rules_on_printed_text": V1RulesOnPrintedText,
+}
 
 
 def make_predictor(name: str, task: str, **kwargs: Any) -> Predictor:
