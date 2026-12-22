@@ -314,6 +314,115 @@ def summarize(scores: Sequence[SampleScore], fields: Sequence[str], **kw: Any) -
     return out
 
 
+# ── Confidence: does it separate right from wrong? ──────────────────────────
+
+APPROVE_THRESHOLD = 0.75  # app.pipeline.confidence.Weights.approve_threshold
+THRESHOLD_SWEEP = (0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1.0)
+
+
+def auroc(scores: Sequence[float], labels: Sequence[bool]) -> float:
+    """Probability that a correct field scores higher than a wrong one (ties count half).
+    0.5 = the confidence is no better than a coin, 1.0 = it separates them perfectly."""
+    pos = [s for s, ok in zip(scores, labels, strict=True) if ok]
+    neg = [s for s, ok in zip(scores, labels, strict=True) if not ok]
+    if not pos or not neg:
+        return float("nan")
+    ranked = sorted(pos + neg)
+    # Rank-sum (Mann-Whitney U) with average ranks for ties: O(n log n).
+    ranks: dict[float, float] = {}
+    i = 0
+    while i < len(ranked):
+        j = i
+        while j < len(ranked) and ranked[j] == ranked[i]:
+            j += 1
+        ranks[ranked[i]] = (i + j + 1) / 2  # 1-based average rank
+        i = j
+    u = sum(ranks[s] for s in pos) - len(pos) * (len(pos) + 1) / 2
+    return u / (len(pos) * len(neg))
+
+
+def _bootstrap_stat(units: list[Any], stat: Callable[[list[Any]], float], *, resamples: int, seed: int = 0
+                    ) -> tuple[float, float]:
+    rng = random.Random(seed)
+    values = sorted(v for v in (stat(rng.choices(units, k=len(units))) for _ in range(resamples)) if v == v)
+    if not values:
+        return float("nan"), float("nan")
+    return values[int(0.025 * (len(values) - 1))], values[int(0.975 * (len(values) - 1))]
+
+
+def calibration(
+    scores: Sequence[SampleScore],
+    confidence: dict[str, dict[str, float]],
+    *,
+    threshold: float = APPROVE_THRESHOLD,
+    returned: dict[str, set[str]] | None = None,
+    resamples: int = 2000,
+) -> dict[str, Any] | None:
+    """How useful the per-field confidence is, on the critical fields the receipt shows.
+
+    field_auroc         confidence ranks correct fields above wrong ones
+    returned_auroc      the same on values the system actually returned (`returned`: sample id ->
+                        field names): a missing field is wrong and scores 0, which is easy to rank;
+                        this asks the hard question, whether a returned value can be trusted
+    auto_approve        a receipt is approved when every critical field reaches the threshold;
+                        precision = approved receipts that are fully correct,
+                        coverage  = receipts approved (the work saved),
+                        missed    = wrong receipts that were approved anyway (the risk)
+    sweep               the same at other thresholds (point estimates), to pick one on dev
+    """
+    rows = []  # (cluster, [(confidence, correct) per field], all_critical_correct)
+    for s in scores:
+        crit = s.critical_scored
+        if not crit:
+            continue
+        conf = confidence.get(s.id) or {}
+        given = (returned or {}).get(s.id, set(crit)) if returned is not None else set(crit)
+        fields = [(float(conf.get(f, 0.0)), s.fields[f].correct, f in given) for f in crit]
+        rows.append((s.cluster, fields, bool(s.all_critical_correct)))
+    if not rows or not confidence:
+        return None
+
+    by_cluster: dict[str, list[Any]] = {}
+    for r in rows:
+        by_cluster.setdefault(r[0], []).append(r)
+    units = list(by_cluster.values())
+
+    def flat(us: list[Any]) -> list[Any]:
+        return [r for u in us for r in u]
+
+    def field_auc(us: list[Any], only_returned: bool = False) -> float:
+        triples = [f for r in flat(us) for f in r[1] if f[2] or not only_returned]
+        return auroc([c for c, _, _ in triples], [ok for _, ok, _ in triples])
+
+    def approve(us: list[Any], t: float) -> tuple[float, float, float]:
+        rs = flat(us)
+        approved = [r for r in rs if all(c >= t for c, _, _ in r[1])]
+        wrong = [r for r in rs if not r[2]]
+        precision = sum(r[2] for r in approved) / len(approved) if approved else float("nan")
+        coverage = len(approved) / len(rs) if rs else float("nan")
+        missed = sum(1 for r in wrong if all(c >= t for c, _, _ in r[1])) / len(wrong) if wrong else float("nan")
+        return precision, coverage, missed
+
+    def est(stat: Callable[[list[Any]], float], n: int) -> Estimate:
+        lo, hi = _bootstrap_stat(units, stat, resamples=resamples)
+        return Estimate(stat(units), lo, hi, n)
+
+    n_fields = sum(len(r[1]) for r in rows)
+    return {
+        "threshold": threshold,
+        "receipts": len(rows),
+        "field_auroc": est(field_auc, n_fields),
+        "returned_auroc": est(lambda us: field_auc(us, only_returned=True), sum(f[2] for r in rows for f in r[1])),
+        "auto_approve": {
+            "precision": est(lambda us: approve(us, threshold)[0], len(rows)),
+            "coverage": est(lambda us: approve(us, threshold)[1], len(rows)),
+            "missed_errors": est(lambda us: approve(us, threshold)[2], sum(1 for r in rows if not r[2])),
+        },
+        "sweep": {str(t): dict(zip(("precision", "coverage", "missed_errors"), approve(units, t), strict=True))
+                  for t in THRESHOLD_SWEEP},
+    }
+
+
 # ── OCR: character error rate ───────────────────────────────────────────────
 
 def normalize_page(text: str) -> str:

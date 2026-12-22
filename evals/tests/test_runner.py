@@ -136,3 +136,16 @@ def test_content_view_ignores_lookalikes_rulers_and_spacing():
     read = "AP. 036229 10/03/26\nΣύνολο 12,50"
     assert normalize_page(gold) == "ΑΡ. 036229 10/03/26\n=====\nΣΥΝΟΛΟ 12,50"
     assert content_page(gold) == content_page(read)
+
+
+def test_runner_reports_confidence_for_extractions(data_root, tmp_path):
+    r = runner.run(runner.make_predictor("oracle", "receipt_kie"), "gr_synth_dev", data_root=data_root,
+                   reports_root=tmp_path, run_id="cal", resamples=50)
+    cal = r.summary["calibration"]
+    assert cal["receipts"] == 12
+    assert all(p.confidence is not None for p in r.predictions)
+    # Gold receipts pass every validator, so all fields backed by a check reach full confidence.
+    assert all(p.confidence["total"] == 0.9 for p in r.predictions)
+    assert "## Confidence" in (tmp_path / "cal" / "summary.md").read_text("utf-8")
+    row = json.loads((tmp_path / "cal" / "raw" / "predictions.jsonl").read_text("utf-8").splitlines()[0])
+    assert set(row["confidence"]) == {"merchant_name", "merchant_vat_id", "issue_date", "total"}

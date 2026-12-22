@@ -21,6 +21,11 @@ class ExtractionResult:
     ocr_text: str | None = None  # transcript the strategy read, if any (kept for audit and confidence)
     error: str | None = None
     usage: dict[str, Any] = field(default_factory=dict)  # tokens, model calls, ...
+    # Evidence for per-field confidence (app.pipeline.confidence), kept apart from what the
+    # strategy read: an OCR transcript made independently of the extraction (P3), and the
+    # critical fields of a second, differently-configured extraction pass.
+    evidence_text: str | None = None
+    second_pass: dict[str, Any] | None = None
 
 
 @runtime_checkable

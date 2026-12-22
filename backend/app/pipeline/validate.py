@@ -134,16 +134,18 @@ def check_total_positive(r: ReceiptExtraction) -> Check:
     return Check("total_positive", ok, ("total",), "" if ok else f"implausible total {r.total}")
 
 
-def validate(r: ReceiptExtraction, today: date | None = None) -> ValidationReport:
-    return ValidationReport(
-        checks=[
-            check_afm(r),
-            check_vat_rates(r),
-            check_vat_lines(r),
-            check_totals(r),
-            check_items_sum(r),
-            check_item_lines(r),
-            check_date(r, today),
-            check_total_positive(r),
-        ]
-    )
+def validate(r: ReceiptExtraction, today: date | None = None, *, check_date_range: bool = True) -> ValidationReport:
+    """All checks. `check_date_range=False` skips the "issued in the last two years" check, for
+    evaluation datasets whose receipts are older than that (SROIE, CORD)."""
+    checks = [
+        check_afm(r),
+        check_vat_rates(r),
+        check_vat_lines(r),
+        check_totals(r),
+        check_items_sum(r),
+        check_item_lines(r),
+        check_total_positive(r),
+    ]
+    if check_date_range:
+        checks.insert(6, check_date(r, today))
+    return ValidationReport(checks=checks)
