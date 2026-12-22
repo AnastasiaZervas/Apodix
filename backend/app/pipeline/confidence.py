@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from app.pipeline.normalize import find_amounts, fold
-from app.pipeline.validate import ValidationReport
+from app.pipeline.validate import ValidationReport, validate
 from app.schemas import CRITICAL_FIELDS, ReceiptExtraction
 
 
@@ -139,3 +139,17 @@ def score_fields(
 
     review = [n for n, fc in out.items() if fc.score < weights.approve_threshold]
     return ConfidenceReport(fields=out, needs_review=bool(review), review_fields=review)
+
+
+def assess(
+    extraction: ReceiptExtraction,
+    *,
+    ocr_text: str | None = None,
+    second_pass: dict[str, object] | None = None,
+    today: date | None = None,
+    check_date_range: bool = True,
+    weights: Weights = DEFAULT_WEIGHTS,
+) -> ConfidenceReport:
+    """Validate an extraction and score its critical fields: the one call the API and the evaluation share."""
+    report = validate(extraction, today=today, check_date_range=check_date_range)
+    return score_fields(extraction, report, ocr_text=ocr_text, second_pass=second_pass, weights=weights)

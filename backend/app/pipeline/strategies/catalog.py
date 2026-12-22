@@ -49,6 +49,14 @@ def _ocr_llm(**kwargs: Any):
     return OcrLlmStrategy(**kwargs)
 
 
+@register_strategy("vlm_crosscheck")
+def _vlm_crosscheck(**kwargs: Any):
+    """P3: a strategy (default vlm) plus an independent OCR read (default tesseract_lines) as evidence."""
+    from app.pipeline.strategies.crosscheck import CrossCheckStrategy
+
+    return CrossCheckStrategy(**kwargs)
+
+
 @register_ocr("tesseract")
 def _tesseract(**kwargs: Any):
     """v1 settings: whole page, automatic layout analysis (--psm 3)."""

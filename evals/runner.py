@@ -17,10 +17,11 @@ import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, is_dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+from app.pipeline.confidence import assess
 from app.pipeline.strategies import OCR_ENGINES, STRATEGIES, ExtractionResult
 from app.schemas import ReceiptExtraction
 
@@ -43,6 +44,9 @@ class Prediction:
     error: str | None = None
     latency_s: float = 0.0
     usage: dict[str, Any] | None = None
+    evidence_text: str | None = None  # independent OCR read (P3)
+    second_pass: dict[str, Any] | None = None
+    confidence: dict[str, float] | None = None  # per critical field, filled in by the runner
 
 
 class Predictor:
@@ -66,7 +70,8 @@ class StrategyPredictor(Predictor):
     def predict(self, sample: Sample) -> Prediction:
         res: ExtractionResult = self.strategy.extract(sample.image.read_bytes())
         ext = res.extraction.model_dump(mode="json") if res.extraction is not None else None
-        return Prediction(sample.id, extraction=ext, text=res.ocr_text, error=res.error, usage=res.usage)
+        return Prediction(sample.id, extraction=ext, text=res.ocr_text, error=res.error, usage=res.usage,
+                          evidence_text=res.evidence_text, second_pass=res.second_pass)
 
     def describe(self) -> dict[str, Any]:
         return self.strategy.describe()
@@ -239,6 +244,14 @@ def run(
         ]
         summary = m.summarize(scores, fields, resamples=resamples)
         summary["breakdowns"] = breakdowns(scores, resamples=resamples)
+        for p in predictions:
+            p.confidence = field_confidence(p, info.get("reference_date"))
+        returned = {p.sample_id: {k for k, v in (p.extraction or {}).items() if v not in (None, "", [])}
+                    for p in predictions}
+        cal = m.calibration(scores, {p.sample_id: p.confidence for p in predictions if p.confidence is not None},
+                            returned=returned, resamples=resamples)
+        if cal is not None:
+            summary["calibration"] = cal
     summary["latency_s"] = latency(predictions, wall)
     summary["errors"] = sum(p.error is not None for p in predictions)
 
@@ -247,6 +260,24 @@ def run(
     if reports_root is not None:
         result.out_dir = write_report(result, info, predictor, reports_root, limit=limit, workers=workers)
     return result
+
+
+def field_confidence(pred: Prediction, reference_date: str | None) -> dict[str, float] | None:
+    """Per-field confidence exactly as the API would compute it (app.pipeline.confidence.assess).
+
+    Evidence: the independent OCR read when the strategy made one, else its own transcript.
+    The date-range check runs against the dataset's reference date, and is skipped for public
+    datasets (their receipts are years old, which says nothing about a misread date)."""
+    if pred.extraction is None:
+        return None
+    report = assess(
+        ReceiptExtraction.model_validate(pred.extraction),
+        ocr_text=pred.evidence_text if pred.evidence_text is not None else pred.text,
+        second_pass=pred.second_pass,
+        today=date.fromisoformat(reference_date) if reference_date else None,
+        check_date_range=reference_date is not None,
+    )
+    return {name: fc.score for name, fc in report.fields.items()}
 
 
 def summarize_ocr(samples: Sequence[Sample], preds: Sequence[Prediction]) -> dict[str, Any]:
@@ -406,6 +437,24 @@ def render_summary(r: RunResult, config: dict) -> str:
         ]
         for name, f in s["fields"].items():
             lines.append(f"| `{name}` | {f['accuracy'].fmt()} | {f['score'].fmt()} | {f['accuracy'].n} |")
+        cal = s.get("calibration")
+        if cal:
+            aa = cal["auto_approve"]
+            lines += ["", "## Confidence", "",
+                      f"Per-field confidence on the critical fields ({cal['receipts']} receipts). A receipt is "
+                      f"auto-approved when every critical field reaches {cal['threshold']}.", "",
+                      "| Metric | Value |", "|---|---:|",
+                      f"| Separates right from wrong fields (AUROC, 0.5 = chance) | "
+                      f"{_fmt_ratio(cal['field_auroc'])} |",
+                      f"| The same, on values actually returned (missing fields excluded) | "
+                      f"{_fmt_ratio(cal['returned_auroc'])} |",
+                      f"| Receipts auto-approved (coverage) | {aa['coverage'].fmt()} |",
+                      f"| Auto-approved receipts that are fully correct (precision) | {aa['precision'].fmt()} |",
+                      f"| Wrong receipts approved anyway | {aa['missed_errors'].fmt()} |",
+                      "", "| Threshold | Precision | Coverage | Wrong approved |", "|---:|---:|---:|---:|"]
+            for t, row in cal["sweep"].items():
+                lines.append(f"| {t} | {_pct(row['precision'])} | {_pct(row['coverage'])} | "
+                             f"{_pct(row['missed_errors'])} |")
         for key, table in s.get("breakdowns", {}).items():
             lines += ["", f"## By {key.replace('_', ' ')}", "", f"| {key} | n | All critical correct | Total correct |",
                       "|---|---:|---:|---:|"]
@@ -416,3 +465,13 @@ def render_summary(r: RunResult, config: dict) -> str:
         lines += ["", "## Speed", "", f"- Latency per sample: p50 {lat['p50']:.3f} s, p95 {lat['p95']:.3f} s",
                   f"- Throughput: {lat['throughput_per_s']:.2f} samples/s", f"- Errors: {s['errors']}"]
     return "\n".join(lines) + "\n"
+
+
+def _pct(v: float) -> str:
+    return "n/a" if v != v else f"{100 * v:.1f}"
+
+
+def _fmt_ratio(e: m.Estimate) -> str:
+    if e.n == 0 or e.value != e.value:
+        return "n/a"
+    return f"{e.value:.3f} [{e.low:.3f}, {e.high:.3f}]"
