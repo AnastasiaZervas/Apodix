@@ -71,7 +71,8 @@ def _date(v: Any) -> Any:
 def _time(v: Any) -> Any:
     if not isinstance(v, str):
         return v
-    m = _TIME_RE.match(v.strip())
+    v = v.strip().rsplit("T", 1)[-1]  # "2026-12-18T18:42:00" -> "18:42:00"
+    m = _TIME_RE.match(v)
     return f"{int(m.group(1)):02d}:{m.group(2)}" if m else v
 
 

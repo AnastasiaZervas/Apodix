@@ -25,6 +25,22 @@ def _regex_v1_raw(**kwargs: Any):
     return strategy
 
 
+@register_strategy("vlm")
+def _vlm(**kwargs: Any):
+    """P2: a vision-language model reads the photo and fills the schema (guided JSON)."""
+    from app.pipeline.strategies.llm import VlmStrategy
+
+    return VlmStrategy(**kwargs)
+
+
+@register_strategy("vlm_nuextract")
+def _vlm_nuextract(**kwargs: Any):
+    """P2 for NuExtract3: photo plus JSON template, the model's native interface."""
+    from app.pipeline.strategies.llm import NuExtractStrategy
+
+    return NuExtractStrategy(**kwargs)
+
+
 @register_ocr("tesseract")
 def _tesseract(**kwargs: Any):
     """v1 settings: whole page, automatic layout analysis (--psm 3)."""
