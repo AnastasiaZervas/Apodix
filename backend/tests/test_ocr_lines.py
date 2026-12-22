@@ -153,3 +153,16 @@ def test_ocr_llm_picks_engine_by_name():
 def test_all_ocr_engines_are_registered():
     assert {"tesseract", "tesseract_line", "tesseract_lines", "greek_ocr", "greek_ocr_x1",
             "paddle_vl"} <= set(OCR_ENGINES)
+
+
+def test_greek_ocr_release_is_downloaded_as_real_files(monkeypatch, tmp_path):
+    """The toolkit rejects symlinked release files, which is all the Hugging Face cache holds."""
+    import huggingface_hub
+    from app.pipeline.ocr import line_engines
+
+    calls = {}
+    monkeypatch.setattr(line_engines, "GREEK_OCR_CACHE", tmp_path)
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", lambda repo, **kw: calls.update(kw) or "")
+    d = GreekOcrEngine(model_dir=None)._release_dir()
+    assert calls["local_dir"] == tmp_path / line_engines.GREEK_OCR_REVISION
+    assert calls["revision"] == line_engines.GREEK_OCR_REVISION and d == calls["local_dir"] / "x2"
