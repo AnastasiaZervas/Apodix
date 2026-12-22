@@ -28,7 +28,9 @@ from evals import metrics as m
 from evals.datasets.common import DATA_ROOT, REPO_ROOT, Sample, load
 
 REPORTS_ROOT = REPO_ROOT / "evals" / "reports" / "runs"
-CODE_PATHS = ("backend", "evals", "scripts", "data/MANIFEST.yaml", "pyproject.toml", "requirements-dev.txt")
+# Paths whose changes affect results. Reports are excluded: writing one must not mark the next run dirty.
+CODE_PATHS = ("backend", "evals", "scripts", "data/MANIFEST.yaml", "pyproject.toml", "requirements-dev.txt",
+              ":(exclude)evals/reports")
 
 
 # ── Predictors: what the runner calls for each sample ───────────────────────

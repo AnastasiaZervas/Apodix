@@ -78,3 +78,8 @@ def test_latency_summary():
     preds = [runner.Prediction(str(i), latency_s=float(i)) for i in range(1, 101)]
     lat = runner.latency(preds, wall=50.0)
     assert lat["p50"] == pytest.approx(50.5) and lat["p95"] == 95.0 and lat["throughput_per_s"] == 2.0
+
+
+def test_reports_do_not_mark_the_code_dirty():
+    """A previous run's report under evals/reports must not flag the next run as uncommitted code."""
+    assert ":(exclude)evals/reports" in runner.CODE_PATHS
