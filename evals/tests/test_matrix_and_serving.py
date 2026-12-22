@@ -1,0 +1,123 @@
+"""The serving script and the experiment matrix, without Docker or a GPU."""
+
+import hashlib
+import json
+import re
+
+import pytest
+from app.llm import FakeLlmClient
+from app.pipeline.ocr.cached import CachedOcrEngine
+from app.pipeline.strategies import OCR_ENGINES, STRATEGIES
+from app.pipeline.strategies.ocr_llm import OcrLlmStrategy
+
+from evals import run_matrix
+from scripts import serve
+
+# ── Serving ──────────────────────────────────────────────────────────────────
+
+
+def test_every_profile_is_pinned_and_fits_the_card():
+    cfg = serve.load_profiles()
+    assert re.fullmatch(r"vllm/vllm-openai:v\d+\.\d+\.\d+", cfg["image"])
+    for name in cfg["profiles"]:
+        p = serve.profile(name)
+        assert re.fullmatch(r"[0-9a-f]{40}", p["revision"]), name
+        assert 0 < p["vram_gb"] <= 7.5 and p["max_model_len"] <= 8192 and p["max_num_seqs"] <= 4, name
+
+
+def test_memory_plan_leaves_the_reserve_and_caps_the_share():
+    assert serve.plan_memory(5.5, total_gb=8.0, free_gb=7.8, reserve_gb=1.2) == pytest.approx(6.6 / 8, abs=1e-3)
+    assert serve.plan_memory(5.5, total_gb=8.0, free_gb=7.9, reserve_gb=0.0) == serve.MAX_UTILIZATION
+
+
+def test_memory_plan_refuses_instead_of_starving_the_desktop(monkeypatch):
+    monkeypatch.setattr(serve, "gpu_processes", lambda: "Xorg 900MiB")
+    with pytest.raises(SystemExit, match="Not starting.*7.0 GB"):
+        serve.plan_memory(7.0, total_gb=8.0, free_gb=7.0, reserve_gb=1.2)
+
+
+def test_docker_command_limits_ram_and_binds_locally():
+    cmd = serve.docker_command(serve.profile("qwen35-4b"), 0.8, ram_gb=7, cpus=8)
+    joined = " ".join(cmd)
+    assert "--memory 7g --memory-swap 7g" in joined  # hard RAM limit, no swap
+    assert "-p 127.0.0.1:8001:8000" in joined
+    assert "--user" in cmd and "--gpu-memory-utilization 0.8" in joined
+    assert "--revision d3e78b50c727b1f34802f440ca84b25781625352" in joined
+    assert "--served-model-name qwen35-4b" in joined
+
+
+def test_text_profiles_drop_the_vision_encoder():
+    assert "--language-model-only" in serve.profile("qwen35-4b-text")["args"]
+    assert "--language-model-only" not in serve.profile("qwen35-4b")["args"]
+
+
+# ── Matrix ───────────────────────────────────────────────────────────────────
+
+
+def test_matrix_refers_only_to_known_things():
+    m = run_matrix.load_matrix()
+    ids = [s["id"] for s in m["stages"]]
+    profiles = serve.load_profiles()["profiles"]
+    for i, stage in enumerate(m["stages"]):
+        assert stage["strategy"] in STRATEGIES or stage["strategy"] in OCR_ENGINES, stage["id"]
+        assert stage.get("serve") is None or stage["serve"] in profiles, stage["id"]
+        refs = re.findall(r'"@([\w.-]+)"', json.dumps(stage.get("params") or {}))
+        for ref in refs:
+            assert ref in ids[:i], f"{stage['id']} uses {ref} before it runs"
+
+
+def test_stage_params_resolve_references_and_point_at_the_server():
+    stage = {"id": "p1-x", "serve": "qwen35-2b-text", "strategy": "ocr_llm",
+             "params": {"ocr": "cached", "ocr_settings": {"runs": "@ocr-tesseract"}}}
+    p = run_matrix.stage_params(stage, "EXP-001", ["gr_synth_dev", "sroie"], smoke=False)
+    assert p["ocr_settings"]["runs"] == ["EXP-001-ocr-tesseract-gr_synth_dev", "EXP-001-ocr-tesseract-sroie"]
+    assert p["model"] == "qwen35-2b-text" and p["base_url"].endswith(":8001/v1") and len(p["revision"]) == 40
+    smoke = run_matrix.stage_params(stage, "EXP-001", ["gr_synth_dev"], smoke=True)
+    assert smoke["ocr_settings"]["runs"] == ["EXP-001-ocr-tesseract-gr_synth_dev-smoke"]
+
+
+def test_cpu_stages_get_no_model_settings():
+    assert run_matrix.stage_params({"id": "ocr-t", "strategy": "tesseract"}, "E", ["d"], False) == {}
+
+
+# ── Cached OCR ───────────────────────────────────────────────────────────────
+
+
+def _fake_run(root, run_id, engine, rows):
+    d = root / run_id
+    (d / "raw").mkdir(parents=True)
+    (d / "config.json").write_text(json.dumps({"predictor": {"name": engine}}), encoding="utf-8")
+    lines = [json.dumps({"sample_id": f"s{i}", "text": text, "error": None,
+                         "usage": {"image_sha256": hashlib.sha256(img).hexdigest()}})
+             for i, (img, text) in enumerate(rows)]
+    (d / "raw" / "predictions.jsonl").write_text("\n".join(lines), encoding="utf-8")
+
+
+def test_cached_ocr_replays_transcripts_by_image_hash(tmp_path):
+    _fake_run(tmp_path, "a", "greek_ocr", [(b"img1", "ΣΥΝΟΛΟ 1,00")])
+    _fake_run(tmp_path, "b", "greek_ocr", [(b"img2", "ΣΥΝΟΛΟ 2,00")])
+    engine = CachedOcrEngine(["a", "b"], root=tmp_path)
+    assert engine.name == "greek_ocr" and engine.read(b"img2") == "ΣΥΝΟΛΟ 2,00"
+    with pytest.raises(KeyError, match="no cached greek_ocr transcript"):
+        engine.read(b"never seen")
+
+
+def test_cached_ocr_refuses_to_mix_engines(tmp_path):
+    _fake_run(tmp_path, "a", "greek_ocr", [(b"1", "x")])
+    _fake_run(tmp_path, "b", "tesseract", [(b"2", "y")])
+    with pytest.raises(ValueError, match="one OCR engine"):
+        CachedOcrEngine(["a", "b"], root=tmp_path)
+
+
+def test_p1_on_cached_transcripts(tmp_path, good_receipt_json):
+    _fake_run(tmp_path, "ocr", "tesseract_lines", [(b"photo", "ΣΚΛΑΒΕΝΙΤΗΣ\nΣΥΝΟΛΟ 11,20")])
+    fake = FakeLlmClient(good_receipt_json)
+    s = OcrLlmStrategy(CachedOcrEngine("ocr", root=tmp_path), fake)
+    res = s.extract(b"photo")
+    assert res.extraction.total == 11.20 and s.name == "ocr_llm[tesseract_lines]"
+    assert "ΣΥΝΟΛΟ 11,20" in fake.calls[0]["messages"][1]["content"]
+
+
+@pytest.fixture
+def good_receipt_json():
+    return json.dumps({"merchant_name": "ΣΚΛΑΒΕΝΙΤΗΣ", "total": 11.2, "items": [], "vat_breakdown": []})

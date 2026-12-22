@@ -1,0 +1,59 @@
+# vLLM serving profiles for an 8 GB desktop GPU (RTX 3070 Ti). One profile runs at a time:
+#   scripts/serve.sh start <profile>    scripts/serve.sh stop    scripts/serve.sh status
+#
+# Every model is pinned to a Hugging Face commit, so a rerun serves the same weights.
+# vram_gb is the least free GPU memory the profile needs (weights + CUDA context + a small
+# KV cache); serve.py refuses to start below it instead of letting the desktop run out.
+# The served model name is the profile name: strategies use it as `model`.
+
+image: vllm/vllm-openai:v0.35.0
+
+defaults:
+  max_model_len: 6144      # image ≈ 1,300 tokens + prompt ≈ 800 + answer ≤ 2,048, with margin
+  max_num_seqs: 4          # 2-3 users plus one; also bounds activation memory
+  args: ["--limit-mm-per-prompt", '{"image": 1, "video": 0}', "--seed", "0"]
+
+profiles:
+  # ── P2: vision-language models (photo in, JSON out) ───────────────────────
+  qwen35-4b:
+    model: cyankiwi/Qwen3.5-4B-AWQ-4bit
+    revision: d3e78b50c727b1f34802f440ca84b25781625352
+    vram_gb: 5.5
+  qwen35-2b:
+    model: cyankiwi/Qwen3.5-2B-AWQ-4bit
+    revision: 1dce6b2185f80493552999bc739e923db9f73240
+    vram_gb: 4.0
+  qwen3vl-4b:
+    model: cyankiwi/Qwen3-VL-4B-Instruct-AWQ-4bit
+    revision: cb916a2964d9fadfc7f623f47525da9c69ea2cd3
+    vram_gb: 6.0
+  qwen3vl-2b-fp8:
+    model: Qwen/Qwen3-VL-2B-Instruct-FP8
+    revision: 46485250d8854c0a9be4f1adbc67ca47e5bb6fa5
+    vram_gb: 5.0
+  nuextract3:
+    model: numind/NuExtract3-W4A16
+    revision: b5028670152c8130a3f362b66981eee16612b7f6
+    vram_gb: 7.0             # needs the whole card: move the displays to the motherboard first
+    max_num_seqs: 2
+    args: ["--trust-remote-code", "--chat-template-content-format", "openai", "--generation-config", "vllm"]
+
+  # ── P1: the same Qwen3.5 checkpoints without their vision encoder (text in, JSON out) ──
+  qwen35-4b-text:
+    model: cyankiwi/Qwen3.5-4B-AWQ-4bit
+    revision: d3e78b50c727b1f34802f440ca84b25781625352
+    vram_gb: 5.0
+    args: ["--language-model-only"]
+  qwen35-2b-text:
+    model: cyankiwi/Qwen3.5-2B-AWQ-4bit
+    revision: 1dce6b2185f80493552999bc739e923db9f73240
+    vram_gb: 3.5
+    args: ["--language-model-only"]
+
+  # ── P1 OCR: PaddleOCR-VL as a page reader (flags from its model card) ─────
+  paddle-vl:
+    model: PaddlePaddle/PaddleOCR-VL-1.8
+    revision: 7ce6ff8e4aac449e61f6086641912161b09216ae
+    vram_gb: 3.5
+    args: ["--trust-remote-code", "--max-num-batched-tokens", "16384", "--no-enable-prefix-caching",
+           "--mm-processor-cache-gb", "0"]

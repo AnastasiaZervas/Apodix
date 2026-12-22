@@ -110,6 +110,12 @@ def test_prepare_image_caps_long_side():
     assert Image.open(io.BytesIO(raw)).size == (500, 1500)
 
 
+def test_prepare_image_caps_total_pixels():
+    _, info = prepare_image(_png(2000, 2000), max_side=1600, max_pixels=1_000_000)
+    w, h = info["sent_px"]
+    assert w == h and w * h <= 1_000_000 and w >= 990
+
+
 def test_prepare_image_never_upscales():
     assert prepare_image(_png(400, 600), max_side=1600)[1]["sent_px"] == [400, 600]
 

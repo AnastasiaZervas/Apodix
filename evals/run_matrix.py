@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Run the experiment matrix (evals/matrix.yaml): serve -> evaluate -> stop, stage by stage.
+
+    python evals/run_matrix.py --dry-run     # the plan: stages, servers, run ids, settings
+    python evals/run_matrix.py --smoke       # 5 dev receipts per stage, to separate reports (…-smoke)
+    python evals/run_matrix.py               # the full matrix; rerun to resume after an interruption
+    python evals/run_matrix.py --only p2-qwen35-4b --only p2-qwen35-2b
+
+The GPU server is always stopped when a stage ends, also on errors and Ctrl+C. A stage
+that fails is recorded and the matrix moves on; the exit code says whether any failed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+import traceback
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "backend")]
+
+from evals.runner import REPORTS_ROOT, dataset_info, make_predictor, run  # noqa: E402
+from scripts import serve  # noqa: E402
+
+MATRIX = ROOT / "evals" / "matrix.yaml"
+SMOKE_LIMIT = 5
+
+
+def load_matrix(path: Path = MATRIX) -> dict[str, Any]:
+    m = yaml.safe_load(path.read_text(encoding="utf-8"))
+    ids = [s["id"] for s in m["stages"]]
+    if len(ids) != len(set(ids)):
+        raise SystemExit("duplicate stage ids in the matrix")
+    return m
+
+
+def run_id(experiment: str, stage: str, dataset: str, smoke: bool) -> str:
+    return f"{experiment}-{stage}-{dataset}{'-smoke' if smoke else ''}"
+
+
+def resolve(value: Any, experiment: str, datasets: list[str], smoke: bool) -> Any:
+    """Replace "@stage" with the run ids of that stage, one per dataset."""
+    if isinstance(value, str) and value.startswith("@"):
+        return [run_id(experiment, value[1:], d, smoke) for d in datasets]
+    if isinstance(value, dict):
+        return {k: resolve(v, experiment, datasets, smoke) for k, v in value.items()}
+    if isinstance(value, list):
+        return [resolve(v, experiment, datasets, smoke) for v in value]
+    return value
+
+
+def stage_params(stage: dict[str, Any], experiment: str, datasets: list[str], smoke: bool) -> dict[str, Any]:
+    params = resolve(dict(stage.get("params") or {}), experiment, datasets, smoke)
+    if stage.get("serve"):  # the stage talks to the model it serves
+        p = serve.profile(stage["serve"])
+        params.setdefault("model", p["name"])  # the served model name is the profile name
+        params.setdefault("revision", p["revision"])
+        params.setdefault("base_url", f"http://127.0.0.1:{serve.PORT}/v1")
+    return params
+
+
+def done(rid: str) -> bool:
+    return (REPORTS_ROOT / rid / "metrics.json").exists()
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--matrix", type=Path, default=MATRIX)
+    ap.add_argument("--only", action="append", default=[], help="run only these stage ids (repeatable)")
+    ap.add_argument("--datasets", nargs="+", help="override the matrix datasets")
+    ap.add_argument("--smoke", action="store_true", help=f"{SMOKE_LIMIT} gr_synth_dev samples per stage")
+    ap.add_argument("--force", action="store_true", help="rerun stages that already have a report")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--reserve-gb", type=float, default=serve.DEFAULT_RESERVE_GB,
+                    help="GPU memory kept free for the desktop")
+    args = ap.parse_args(argv)
+
+    m = load_matrix(args.matrix)
+    exp = m["experiment"]
+    datasets = ["gr_synth_dev"] if args.smoke else (args.datasets or m["datasets"])
+    stages = [s for s in m["stages"] if not args.only or s["id"] in args.only]
+    unknown = set(args.only) - {s["id"] for s in m["stages"]}
+    if unknown:
+        raise SystemExit(f"unknown stage ids: {sorted(unknown)}")
+
+    failures: list[str] = []
+    t_start = time.monotonic()
+    for stage in stages:
+        sid = stage["id"]
+        params = stage_params(stage, exp, datasets, args.smoke)
+        todo = [d for d in datasets if args.force or not done(run_id(exp, sid, d, args.smoke))]
+        workers = int(stage.get("workers", m.get("workers", 1)))
+        print(f"\n== {sid}: {stage['strategy']}"
+              f"{' on ' + stage['serve'] if stage.get('serve') else ' (CPU)'}, datasets {todo or 'all done'}",
+              file=sys.stderr)
+        if args.dry_run:
+            print(json.dumps({"stage": sid, "serve": stage.get("serve"), "strategy": stage["strategy"],
+                              "params": params, "workers": workers,
+                              "runs": [run_id(exp, sid, d, args.smoke) for d in todo]}, ensure_ascii=False))
+            continue
+        if not todo:
+            continue
+        try:
+            if stage.get("serve"):
+                serve.start(stage["serve"], args.reserve_gb, serve.DEFAULT_RAM_GB, timeout_s=1800)
+            for d in todo:
+                rid = run_id(exp, sid, d, args.smoke)
+                task = dataset_info(d).get("task", "receipt_kie")
+                predictor = make_predictor(stage["strategy"], task, **params)
+                t0 = time.monotonic()
+                result = run(predictor, d, workers=workers, run_id=rid,
+                             limit=SMOKE_LIMIT if args.smoke else None)
+                print(f"   {rid}: {result.summary['samples']} samples, {result.summary.get('errors', 0)} errors, "
+                      f"{time.monotonic() - t0:.0f} s", file=sys.stderr)
+        except KeyboardInterrupt:
+            print("\ninterrupted: stopping the server", file=sys.stderr)
+            if stage.get("serve"):
+                serve.stop(quiet=True)
+            return 130
+        except (Exception, SystemExit) as exc:  # one failed stage must not stop the night's run
+            failures.append(sid)
+            print(f"   FAILED {sid}: {exc}", file=sys.stderr)
+            traceback.print_exc(limit=3, file=sys.stderr)
+        finally:
+            if stage.get("serve"):
+                serve.stop(quiet=True)
+
+    if not args.dry_run:
+        print(f"\nfinished in {(time.monotonic() - t_start) / 60:.0f} min; "
+              f"{'failed: ' + ', '.join(failures) if failures else 'no failures'}", file=sys.stderr)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

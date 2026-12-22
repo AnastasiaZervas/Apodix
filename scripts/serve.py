@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Start and stop one vLLM model server at a time, without starving the desktop.
+
+    scripts/serve.sh list                 profiles and what they need
+    scripts/serve.sh start qwen35-4b      stop whatever runs, check memory, start, wait until ready
+    scripts/serve.sh status               container state and GPU memory
+    scripts/serve.sh stop
+
+Safety rules, all enforced here rather than left to whoever runs it:
+* one model at a time: the container has a fixed name and is replaced, never doubled;
+* GPU memory: free memory is measured first, a reserve stays free for the desktop
+  (displays on the NVIDIA card need it), and vLLM is told to use only what is left;
+  below the profile's minimum the server is not started at all;
+* system memory: the container gets a hard RAM limit and no swap, so a runaway process
+  is killed inside the container instead of freezing the machine; CPU cores are capped too;
+* the server listens on 127.0.0.1 only and runs as the desktop user, not root.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+PROFILES = ROOT / "docker" / "vllm" / "profiles.yaml"
+CONTAINER = "apodix-vllm"
+PORT = int(os.environ.get("APODIX_VLLM_PORT", "8001"))
+HF_CACHE = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface"))
+
+DEFAULT_RESERVE_GB = 1.2  # left free for the desktop and the browser
+MAX_UTILIZATION = 0.92  # never hand vLLM more than this share of the card
+DEFAULT_RAM_GB = 7  # of 15 GB: weights load through system RAM, the desktop keeps the rest
+
+
+def load_profiles() -> dict[str, Any]:
+    return yaml.safe_load(PROFILES.read_text(encoding="utf-8"))
+
+
+def profile(name: str) -> dict[str, Any]:
+    cfg = load_profiles()
+    if name not in cfg["profiles"]:
+        raise SystemExit(f"unknown profile {name!r}; known: {', '.join(cfg['profiles'])}")
+    p = {"max_model_len": cfg["defaults"]["max_model_len"], "max_num_seqs": cfg["defaults"]["max_num_seqs"],
+         **cfg["profiles"][name]}
+    p["args"] = list(cfg["defaults"].get("args", [])) + list(cfg["profiles"][name].get("args", []))
+    p["image"] = cfg["image"]
+    p["name"] = name
+    return p
+
+
+# ── GPU memory ───────────────────────────────────────────────────────────────
+
+def gpu_memory_gb() -> tuple[float, float]:
+    """(total, free) of GPU 0 in GB, from nvidia-smi."""
+    if shutil.which("nvidia-smi") is None:
+        raise SystemExit("nvidia-smi not found: the NVIDIA driver is not installed or not loaded")
+    out = subprocess.run(["nvidia-smi", "--query-gpu=memory.total,memory.free", "--format=csv,noheader,nounits",
+                          "--id=0"], capture_output=True, text=True)
+    if out.returncode != 0:
+        raise SystemExit(f"nvidia-smi failed (driver not loaded? reboot after installing it):\n{out.stderr.strip()}")
+    total, free = (float(x) / 1024 for x in out.stdout.strip().split(","))
+    return total, free
+
+
+def gpu_processes() -> str:
+    """Programs holding GPU memory, graphics (G: the desktop, browsers) and compute (C) alike."""
+    table = subprocess.run(["nvidia-smi"], capture_output=True, text=True).stdout
+    rows = [line.strip(" |") for line in table.splitlines() if "MiB" in line and (" G " in line or " C " in line)]
+    return "\n".join(rows) or "(none listed)"
+
+
+def plan_memory(need_gb: float, total_gb: float, free_gb: float, reserve_gb: float) -> float:
+    """The --gpu-memory-utilization to pass, or SystemExit with what to do about it."""
+    usable = min(free_gb - reserve_gb, MAX_UTILIZATION * total_gb)
+    if usable < need_gb:
+        raise SystemExit(
+            f"Not starting: this profile needs {need_gb:.1f} GB of GPU memory, but only {free_gb:.1f} GB of "
+            f"{total_gb:.1f} GB is free and {reserve_gb:.1f} GB stays reserved for the desktop.\n"
+            "  - close programs that use the GPU (browsers with hardware acceleration, games, other models);\n"
+            "  - or connect the monitors to the motherboard so the NVIDIA card is free (see docs);\n"
+            "  - or pick a smaller profile (scripts/serve.sh list).\n"
+            f"Programs on the GPU now:\n{gpu_processes()}")
+    return round(usable / total_gb, 3)
+
+
+# ── Docker ───────────────────────────────────────────────────────────────────
+
+def docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    if shutil.which("docker") is None:
+        raise SystemExit("docker not found")
+    return subprocess.run(["docker", *args], capture_output=True, text=True, check=check)
+
+
+def running() -> bool:
+    out = docker("inspect", "-f", "{{.State.Running}}", CONTAINER, check=False)
+    return out.returncode == 0 and out.stdout.strip() == "true"
+
+
+def stop(quiet: bool = False) -> None:
+    if docker("inspect", CONTAINER, check=False).returncode != 0:
+        if not quiet:
+            print("nothing running")
+        return
+    print(f"stopping {CONTAINER} ...", file=sys.stderr)
+    docker("stop", "-t", "30", CONTAINER, check=False)
+    docker("rm", "-f", CONTAINER, check=False)
+    # Give the driver a moment to release the memory before anything measures it again.
+    for _ in range(20):
+        if docker("inspect", CONTAINER, check=False).returncode != 0:
+            break
+        time.sleep(0.5)
+    time.sleep(2)
+
+
+def docker_command(p: dict[str, Any], utilization: float, ram_gb: int, cpus: int) -> list[str]:
+    return [
+        "run", "-d", "--name", CONTAINER, "--gpus", "device=0",
+        "-p", f"127.0.0.1:{PORT}:8000",
+        "--memory", f"{ram_gb}g", "--memory-swap", f"{ram_gb}g",  # equal values: no swap for the container
+        "--cpus", str(cpus), "--shm-size", "2g",
+        # Run as the desktop user, so downloaded models in the shared cache are not owned by root.
+        "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp", "-e", "HF_HOME=/hf",
+        "-v", f"{HF_CACHE}:/hf",
+        p["image"],
+        "--model", p["model"], "--revision", p["revision"], "--served-model-name", p["name"],
+        "--host", "0.0.0.0", "--port", "8000",
+        "--gpu-memory-utilization", str(utilization),
+        "--max-model-len", str(p["max_model_len"]), "--max-num-seqs", str(p["max_num_seqs"]),
+        *p["args"],
+    ]
+
+
+def wait_ready(timeout_s: float) -> None:
+    """Poll /health until it answers. Fail fast if the container dies (e.g. out of memory)."""
+    url = f"http://127.0.0.1:{PORT}/health"
+    t0 = time.monotonic()
+    last = 0.0
+    while time.monotonic() - t0 < timeout_s:
+        if not running():
+            logs = docker("logs", "--tail", "40", CONTAINER, check=False)
+            stop(quiet=True)
+            raise SystemExit(f"the server stopped while starting. Last log lines:\n{logs.stdout}{logs.stderr}")
+        try:
+            with urllib.request.urlopen(url, timeout=3) as r:
+                if r.status == 200:
+                    print(f"ready after {time.monotonic() - t0:.0f} s: http://127.0.0.1:{PORT}/v1", file=sys.stderr)
+                    return
+        except (urllib.error.URLError, ConnectionError, TimeoutError):
+            pass
+        if time.monotonic() - last > 30:
+            tail = docker("logs", "--tail", "1", CONTAINER, check=False)
+            print(f"  waiting ({time.monotonic() - t0:.0f} s): {(tail.stdout or tail.stderr).strip()[:150]}",
+                  file=sys.stderr)
+            last = time.monotonic()
+        time.sleep(3)
+    stop(quiet=True)
+    raise SystemExit(f"the server was not ready after {timeout_s:.0f} s and was stopped")
+
+
+def start(name: str, reserve_gb: float, ram_gb: int, timeout_s: float, dry_run: bool = False) -> dict[str, Any]:
+    p = profile(name)
+    if not dry_run:
+        stop(quiet=True)  # one model at a time
+    total, free = gpu_memory_gb() if not dry_run else (8.0, 7.8)
+    utilization = plan_memory(p["vram_gb"], total, free, reserve_gb)
+    cpus = max(2, min(8, (os.cpu_count() or 4) - 4))  # the server mostly waits on the GPU
+    cmd = docker_command(p, utilization, ram_gb, cpus)
+    print(f"{name}: {p['model']}@{p['revision'][:10]}, GPU {free:.1f}/{total:.1f} GB free, "
+          f"vLLM gets {utilization * total:.1f} GB, RAM limit {ram_gb} GB, {cpus} CPUs", file=sys.stderr)
+    if dry_run:
+        print("docker " + " ".join(cmd))
+        return p
+    HF_CACHE.mkdir(parents=True, exist_ok=True)
+    out = docker(*cmd, check=False)
+    if out.returncode != 0:
+        hint = ("\nIs the NVIDIA Container Toolkit installed and docker restarted?"
+                if "gpu" in out.stderr.lower() or "nvidia" in out.stderr.lower() else "")
+        raise SystemExit(f"docker run failed:\n{out.stderr.strip()}{hint}")
+    wait_ready(timeout_s)
+    return p
+
+
+def status() -> None:
+    print(f"{CONTAINER}: {'running' if running() else 'not running'}")
+    try:
+        total, free = gpu_memory_gb()
+        print(f"GPU memory: {total - free:.1f} GB used, {free:.1f} GB free of {total:.1f} GB")
+        print(gpu_processes())
+    except SystemExit as exc:
+        print(exc)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("start", help="start a profile (stops the running one first)")
+    s.add_argument("profile")
+    s.add_argument("--reserve-gb", type=float, default=float(os.environ.get("APODIX_GPU_RESERVE_GB",
+                                                                            DEFAULT_RESERVE_GB)),
+                   help="GPU memory left for the desktop (default 1.2; 0.3 once the monitors are on the motherboard)")
+    s.add_argument("--ram-gb", type=int, default=DEFAULT_RAM_GB, help="hard system-RAM limit for the container")
+    s.add_argument("--timeout", type=float, default=1800, help="seconds to wait (the first start downloads the model)")
+    s.add_argument("--dry-run", action="store_true", help="print the docker command, start nothing")
+    sub.add_parser("stop")
+    sub.add_parser("status")
+    sub.add_parser("list")
+    args = ap.parse_args(argv)
+
+    if args.cmd == "start":
+        start(args.profile, args.reserve_gb, args.ram_gb, args.timeout, args.dry_run)
+    elif args.cmd == "stop":
+        stop()
+    elif args.cmd == "status":
+        status()
+    else:
+        cfg = load_profiles()
+        print(json.dumps({n: {"model": p["model"], "vram_gb": p["vram_gb"]} for n, p in cfg["profiles"].items()},
+                         indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
