@@ -46,6 +46,14 @@ stages:
     serve: qwen35-2b-text
     strategy: ocr_llm
     params: {ocr: cached, ocr_settings: {runs: "@ocr-paddle_vl"}}
+  - id: p1-tesseract_lines-qwen35-08b     # the smallest text model, on the two CPU OCRs it can be deployed with
+    serve: qwen35-08b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-tesseract_lines"}}
+  - id: p1-greek_ocr-qwen35-08b
+    serve: qwen35-08b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-greek_ocr"}}
   - id: p1-tesseract-qwen35-4b
     serve: qwen35-4b-text
     strategy: ocr_llm
@@ -70,12 +78,18 @@ stages:
   - id: p2-qwen35-2b
     serve: qwen35-2b
     strategy: vlm
+  - id: p2-qwen35-08b
+    serve: qwen35-08b
+    strategy: vlm
   - id: p2-qwen3vl-4b
     serve: qwen3vl-4b
     strategy: vlm
   - id: p2-qwen3vl-2b-fp8
     serve: qwen3vl-2b-fp8
     strategy: vlm
+  - id: p2-nuextract2-2b
+    serve: nuextract2-2b
+    strategy: vlm_nuextract
   - id: p2-nuextract3
     serve: nuextract3
     strategy: vlm_nuextract

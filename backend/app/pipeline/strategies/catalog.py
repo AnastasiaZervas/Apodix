@@ -35,7 +35,7 @@ def _vlm(**kwargs: Any):
 
 @register_strategy("vlm_nuextract")
 def _vlm_nuextract(**kwargs: Any):
-    """P2 for NuExtract3: photo plus JSON template, the model's native interface."""
+    """P2 for NuExtract3 / NuExtract-2.0: photo plus JSON template, the models' native interface."""
     from app.pipeline.strategies.llm import NuExtractStrategy
 
     return NuExtractStrategy(**kwargs)

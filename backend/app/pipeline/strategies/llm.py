@@ -92,7 +92,7 @@ NUEXTRACT_TEMPLATE: dict[str, Any] = {
 
 
 class NuExtractStrategy:
-    """P2 for numind/NuExtract3: image plus JSON template, the way the model was trained to be used.
+    """P2 for numind/NuExtract3 and NuExtract-2.0: image plus JSON template, as the models were trained.
 
     It gets no system prompt (its chat template builds the prompt from the template) and no
     guided decoding (the template already fixes the output shape). Both differences from the

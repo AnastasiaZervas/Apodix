@@ -9,7 +9,9 @@
 # EXP-001 serves one profile at a time, to measure quality. Production (P4) must also hold the
 # embedding model and 3 concurrent users. Estimate from the configs, in GiB of the ~7.5 usable
 # (weights + ~1.0 runtime + KV for 3 x 6144 tokens; Qwen3.5 keeps KV in only 1 of 4 layers):
+#   qwen35-08b       1.6 + 1.0 + 0.2 = 2.8  + Qwen3-Embedding-0.6B on GPU (~2.1) = 4.9   fits, room for more users
 #   qwen35-2b        2.3 + 1.0 + 0.2 = 3.5  + Qwen3-Embedding-0.6B on GPU (~2.1) = 5.6   fits
+#   nuextract2-2b    4.1 + 1.0 + 0.5 = 5.6  + embedding on GPU = 7.7  does not fit; with CPU embedding: fits
 #   qwen35-4b        3.8 + 1.2 + 0.6 = 5.6  + embedding on GPU = 7.7  does not fit; with CPU embedding: fits
 #   qwen3vl-2b-fp8   3.2 + 1.0 + 2.0 = 6.2  (KV in every layer)                    only alone
 #   qwen3vl-4b, nuextract3, paddle-vl + text model                                  only alone
@@ -53,12 +55,28 @@ profiles:
     max_num_seqs: 2
     args: ["--trust-remote-code", "--chat-template-content-format", "openai", "--generation-config", "vllm"]
 
+  qwen35-08b:                # the smallest Qwen3.5, official bf16 (too small to quantise well)
+    model: Qwen/Qwen3.5-0.8B
+    revision: 2fc06364715b967f1860aea9cf38778875588b17
+    vram_gb: 3.0
+  nuextract2-2b:             # extraction specialist (Qwen2-VL-2B), MIT; same template interface as NuExtract3
+    model: numind/NuExtract-2.0-2B
+    revision: 5eb4a99746edc2ac44900f56a5c9431d3c03b16d
+    vram_gb: 5.5
+    ram_gb: 7
+    args: ["--trust-remote-code", "--chat-template-content-format", "openai", "--generation-config", "vllm"]
+
   # ── P1: the same Qwen3.5 checkpoints without their vision encoder (text in, JSON out) ──
   qwen35-4b-text:
     model: cyankiwi/Qwen3.5-4B-AWQ-4bit
     revision: d3e78b50c727b1f34802f440ca84b25781625352
     vram_gb: 5.0
     ram_gb: 7
+    args: ["--language-model-only"]
+  qwen35-08b-text:
+    model: Qwen/Qwen3.5-0.8B
+    revision: 2fc06364715b967f1860aea9cf38778875588b17
+    vram_gb: 2.5
     args: ["--language-model-only"]
   qwen35-2b-text:
     model: cyankiwi/Qwen3.5-2B-AWQ-4bit
