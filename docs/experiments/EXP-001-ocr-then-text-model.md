@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Running: smoke test (5 receipts per stage) |
+| **Status** | Smoke test passed (all 9 stages, no crash). Next: the full run. |
 | **Started** | 2026-12-22 |
 | **Configuration** | [`evals/experiments/EXP-001.yaml`](../../evals/experiments/EXP-001.yaml) |
 | **Runs** | `evals/reports/runs/EXP-001-*` |
@@ -155,8 +155,24 @@ Sampling: temperature 0 and a fixed seed. Up to 4 concurrent requests per stage 
 | `ocr-tesseract` | 44.3 % | 29.4 % | 1.1 s | 0 / 5 | works |
 | `ocr-tesseract_lines` | 37.3 % | 34.4 % | 5.3 s | 0 / 5 | works |
 | `ocr-greek_ocr` | 17.7 % | 14.8 % | 93 s (includes the first model download) | 0 / 5 | works |
-| `p1-*-qwen35-08b` | | | | | running |
-| `p1-*-qwen35-2b` | | | | | pending |
+
+
+Every combination ran end to end with no crash. Counts are out of 5 GR-Synth dev receipts, so they show that the pipeline works, not which combination is better:
+
+| # | OCR | Text model | Valid JSON | All critical | Merchant | ΑΦΜ | Date | Total | p50 | Peak RAM |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | tesseract | 0.8B | 4 | 0 | 2 | 3 | 3 | 3 | 3.0 s | 4.98 GB |
+| 2 | tesseract_lines | 0.8B | 5 | 1 | 3 | 4 | 4 | 2 | 2.3 s | 5.33 GB |
+| 3 | greek_ocr | 0.8B | 5 | 1 | 3 | 4 | 3 | 2 | 2.4 s | 4.60 GB |
+| 4 | tesseract | 2B | 4 | 1 | 3 | 3 | 2 | 2 | 3.6 s | 4.55 GB |
+| 5 | tesseract_lines | 2B | 5 | 0 | 4 | 1 | 2 | 1 | 3.5 s | 4.71 GB |
+| 6 | greek_ocr | 2B | 5 | 0 | 4 | 4 | 4 | 0 | 3.3 s | 4.36 GB |
+
+The missing valid JSON in rows 1 and 4 is the same receipt: Tesseract on the whole page returned no text, so there was nothing to give the model.
+
+**Measured resources.** Peak container RAM was 4.4–5.3 GB, under the 6 GB limit. GPU memory in use was 6.5 GB for both models. That is not what the models need: vLLM claims the share of the card it is given (here 7.1 GB) up front and fills it with KV cache. Next to the embedding model in production, each server needs an explicit `--gpu-memory-utilization`; the serving step (P4) measures the smallest share that still serves three users.
+
+**First observation from the predictions.** On `grs-dev-0000-s0` greek_ocr read «ΠΛΗΡΩΤΕΟ 42,35» correctly, yet Qwen3.5-2B returned a total of 29.58. It had read the quantity line «2 X 7,32» and the line total «14,64» as quantity and unit price, then added up its own items, although the prompt says never to compute a value that is not printed. It also cut the ΜΑΡΚ to its last digits. The OCR was right, and the text model misread the receipt's two-line item layout. The full run will show how often this happens and whether one model size handles it better.
 
 ### Full run
 
@@ -166,7 +182,7 @@ Pending.
 
 - **Synthetic Greek receipts.** GR-Synth is cleaner than real receipts (no paper texture or printer artefacts), so real-world accuracy is probably lower. A small private set of real receipts would measure the gap.
 - **Quantisation differs between sizes.** The 0.8B model runs in bf16 and the 2B in 4-bit AWQ. The comparison is between the deployable versions of each model, not between sizes at equal precision.
-- **Memory figures are estimates** until the full run records the measured peaks.
+- **GPU memory per model is still an estimate.** vLLM fills the share it is given, so the figure in use (6.5 GB) is not the model's need. The serving step measures it with an explicit share per server.
 
 ## Reproduce
 
@@ -185,3 +201,4 @@ Setup (NVIDIA driver R595, Container Toolkit, the OCR dependencies) is in [`docs
 | 2026-12-22 | Experiment defined: 3 CPU OCR engines × Qwen3.5-0.8B and 2B. PaddleOCR-VL and Qwen3.5-4B left out (do not fit next to the embedding model). |
 | 2026-12-22 | Smoke test: the three OCR stages pass. |
 | 2026-12-22 | First GPU stage: the Qwen3.5-0.8B server started in 739 s (including the first download of the weights). Tesseract found no text on 1 of 5 receipts; the runner treated that wrong answer as a crash and failed the stage. Fixed: only crashes make a run unfinished, wrong answers are scored. The stage is rerun after the smoke test. |
+| 2026-12-22 | Smoke test complete: all 6 combinations run end to end. Peak RAM 4.4–5.3 GB. A first look at the predictions shows the small text models misreading two-line item layouts and computing totals. |
