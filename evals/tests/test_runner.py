@@ -78,3 +78,24 @@ def test_latency_summary():
     preds = [runner.Prediction(str(i), latency_s=float(i)) for i in range(1, 101)]
     lat = runner.latency(preds, wall=50.0)
     assert lat["p50"] == pytest.approx(50.5) and lat["p95"] == 95.0 and lat["throughput_per_s"] == 2.0
+
+
+def test_reports_do_not_mark_the_code_dirty():
+    """A previous run's report under evals/reports must not flag the next run as uncommitted code."""
+    assert ":(exclude)evals/reports" in runner.CODE_PATHS
+
+
+def test_reports_contain_no_absolute_local_paths(data_root, tmp_path):
+    """Reports are committed and published: no home directory or absolute path may leak into them."""
+    import os
+    from pathlib import Path
+
+    from app.pipeline.ocr.tesseract import _portable
+
+    runner.run(runner.make_predictor("oracle", "receipt_kie"), "gr_synth_dev", data_root=data_root,
+               reports_root=tmp_path, run_id="r", resamples=50)
+    for name in ("config.json", "metrics.json", "summary.md"):
+        text = (tmp_path / "r" / name).read_text(encoding="utf-8")
+        assert str(Path.home()) not in text and os.sep + "home" + os.sep not in text
+    assert _portable(runner.REPO_ROOT / "v1-android" / "x") == "v1-android/x"
+    assert _portable(Path("/somewhere/else/tessdata")) == "tessdata"

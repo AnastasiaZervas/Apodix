@@ -29,6 +29,12 @@ v1 works well on the receipts its rules were written for, but rule-based extract
 
 The choice of model and pipeline is measured, not guessed. Every candidate architecture (OCR + rules, OCR → LLM, end-to-end vision-language model, and a model cross-checked by an independent OCR) is evaluated on the same datasets with the same metrics, with v1's logic as the baseline. The decision is recorded as an architecture decision record (ADR), together with the experiment reports.
 
+## Experiments
+
+| ID | Question | Result |
+|---|---|---|
+| [EXP-000](docs/experiments/EXP-000-v1-baseline.md) | How well does v1 read receipts, and why does it fail? | v1 reads 5 of 11 fields. Merchant, date and total are all right on 12 % of synthetic Greek receipts (59 % with perfect OCR), and the total on 2 % of faded photos |
+
 ## Roadmap (v2)
 
 | Milestone | Scope |
