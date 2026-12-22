@@ -6,7 +6,7 @@
 # KV cache); serve.py refuses to start below it instead of letting the desktop run out.
 # The served model name is the profile name: strategies use it as `model`.
 #
-# EXP-001 serves one profile at a time, to measure quality. Production (P4) must also hold the
+# The experiments serve one profile at a time, to measure quality. Production (P4) must also hold the
 # embedding model and 3 concurrent users. Estimate from the configs, in GiB of the ~7.5 usable
 # (weights + ~1.0 runtime + KV for 3 x 6144 tokens; Qwen3.5 keeps KV in only 1 of 4 layers):
 #   qwen35-08b       1.6 + 1.0 + 0.2 = 2.8  + Qwen3-Embedding-0.6B on GPU (~2.1) = 4.9   fits, room for more users
@@ -15,8 +15,8 @@
 #   qwen35-4b        3.8 + 1.2 + 0.6 = 5.6  + embedding on GPU = 7.7  does not fit; with CPU embedding: fits
 #   qwen3vl-2b-fp8   3.2 + 1.0 + 2.0 = 6.2  (KV in every layer)                    only alone
 #   qwen3vl-4b, nuextract3, paddle-vl + text model                                  only alone
-# The 4B and alone-only profiles stay in EXP-001 as the quality ceiling: the ADR weighs what a
-# deployable model loses against them. P4 measures the real peak with both servers running.
+# Each experiment (evals/experiments/) picks its candidates from the profiles that fit; this file is
+# the catalogue. P4 measures the real peak with both servers running.
 
 image: vllm/vllm-openai:v0.35.0
 

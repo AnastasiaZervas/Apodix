@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Run the experiment matrix (evals/matrix.yaml): serve -> evaluate -> stop, stage by stage.
+"""Run one experiment (evals/experiments/EXP-00N.yaml): serve -> evaluate -> stop, stage by stage.
 
-    python evals/run_matrix.py --dry-run     # the plan: stages, servers, run ids, settings
-    python evals/run_matrix.py --smoke       # 5 dev receipts per stage, to separate reports (…-smoke)
-    python evals/run_matrix.py               # the full matrix; rerun to resume after an interruption
-    python evals/run_matrix.py --only p2-qwen35-4b --only p2-qwen35-2b
+Each experiment has its own file, reports and decision; the next one is set up after its results.
+
+    python evals/run_matrix.py --experiment EXP-001 --dry-run   # the plan: stages, servers, run ids
+    python evals/run_matrix.py --experiment EXP-001 --smoke     # 5 dev receipts per stage (…-smoke reports)
+    python evals/run_matrix.py --experiment EXP-001             # everything; rerun to resume
+    python evals/run_matrix.py --experiment EXP-001 --only p1-greek_ocr-qwen35-2b
 
 The GPU server is always stopped when a stage ends, also on errors and Ctrl+C. A stage
 that fails is recorded and the matrix moves on; the exit code says whether any failed.
@@ -29,12 +31,22 @@ sys.path[:0] = [str(ROOT), str(ROOT / "backend")]
 from evals.runner import REPORTS_ROOT, dataset_info, make_predictor, run  # noqa: E402
 from scripts import serve  # noqa: E402
 
-MATRIX = ROOT / "evals" / "matrix.yaml"
+EXPERIMENTS = ROOT / "evals" / "experiments"
 SMOKE_LIMIT = 5
 
 
-def load_matrix(path: Path = MATRIX) -> dict[str, Any]:
+def experiment_file(name: str) -> Path:
+    path = EXPERIMENTS / f"{name}.yaml"
+    if not path.exists():
+        known = ", ".join(sorted(p.stem for p in EXPERIMENTS.glob("*.yaml")))
+        raise SystemExit(f"unknown experiment {name!r}; known: {known}")
+    return path
+
+
+def load_matrix(path: Path) -> dict[str, Any]:
     m = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if m["experiment"] != path.stem:
+        raise SystemExit(f"{path.name} declares experiment {m['experiment']!r}")
     ids = [s["id"] for s in m["stages"]]
     if len(ids) != len(set(ids)):
         raise SystemExit("duplicate stage ids in the matrix")
@@ -100,7 +112,7 @@ def needs(stage: dict[str, Any]) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--matrix", type=Path, default=MATRIX)
+    ap.add_argument("--experiment", required=True, help="e.g. EXP-001 (evals/experiments/EXP-001.yaml)")
     ap.add_argument("--only", action="append", default=[], help="run only these stage ids (repeatable)")
     ap.add_argument("--datasets", nargs="+", help="override the matrix datasets")
     ap.add_argument("--smoke", action="store_true", help=f"{SMOKE_LIMIT} gr_synth_dev samples per stage")
@@ -110,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="GPU memory kept free for the desktop")
     args = ap.parse_args(argv)
 
-    m = load_matrix(args.matrix)
+    m = load_matrix(experiment_file(args.experiment))
     exp = m["experiment"]
     datasets = ["gr_synth_dev"] if args.smoke else (args.datasets or m["datasets"])
     stages = [s for s in m["stages"] if not args.only or s["id"] in args.only]
