@@ -37,6 +37,29 @@ v1's bugs are kept on purpose (documented in `parser.py`), because the goal is t
 | CORD v2 test | 100 phone photos of Indonesian receipts | total, tax, items |
 | Greek OCR lines, seal04 test | 2,253 printed text lines | character error rate (CER) |
 
+**Architecture.** Everything runs on the CPU: no model server, no GPU.
+
+```mermaid
+flowchart LR
+    data[("Datasets with ground truth<br/>GR-Synth test, SROIE, CORD, Greek lines")] -->|receipts| runner["run_eval.py<br/>12 worker processes"]
+    runner -->|image| v1["Python port of v1<br/>scan · Tesseract 5.3 · ReceiptParser rules"]
+    v1 -->|5 fields| runner
+    runner -->|scores| reports[("evals/reports/runs/P0-*")]
+```
+
+**Data flow** of the three variants. Each one removes a stage, so the drop between them shows where v1 loses receipts:
+
+```mermaid
+flowchart LR
+    img["Receipt photo"] --> scan["v1 scan step<br/>paper detection · warp · Sauvola"]
+    scan --> tess["Tesseract<br/>ell+eng, --psm 3"]
+    img -.->|regex_v1_raw: no scan step| tess
+    tess --> rules["v1 rules<br/>brand lists · keywords · regex"]
+    printed["Exact printed text"] -.->|v1_rules_on_printed_text: perfect OCR| rules
+    rules --> out["5 fields:<br/>merchant · date · total · payment · items"]
+    out --> score["Score against ground truth"]
+```
+
 **Statistics.** Intervals are 95 % bootstrap intervals with 2,000 resamples. On GR-Synth, the four degradation levels of a receipt are resampled together as one cluster. Differences between variants are paired, on the same images.
 
 ## Results
