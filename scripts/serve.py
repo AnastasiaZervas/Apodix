@@ -12,7 +12,8 @@ Safety rules, all enforced here rather than left to whoever runs it:
   (displays on the NVIDIA card need it), and vLLM is told to use only what is left;
   below the profile's minimum the server is not started at all;
 * system memory: the container gets a hard RAM limit and no swap, so a runaway process
-  is killed inside the container instead of freezing the machine; CPU cores are capped too;
+  is killed inside the container instead of freezing the machine, and it is not started
+  unless that limit plus a margin is free; CPU cores are capped too;
 * the server listens on 127.0.0.1 only and runs as the desktop user, not root.
 """
 
@@ -38,7 +39,9 @@ CONTAINER = "apodix-vllm"
 PORT = int(os.environ.get("APODIX_VLLM_PORT", "8001"))
 HF_CACHE = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface"))
 
-DEFAULT_RESERVE_GB = 1.2  # left free for the desktop and the browser
+# GPU memory left free. 0.5 GB once the monitors are on the motherboard (the desktop then uses
+# ~4 MB of the NVIDIA card); set APODIX_GPU_RESERVE_GB=1.2 if they are plugged into the NVIDIA card.
+DEFAULT_RESERVE_GB = float(os.environ.get("APODIX_GPU_RESERVE_GB", "0.5"))
 MAX_UTILIZATION = 0.92  # never hand vLLM more than this share of the card
 DEFAULT_RAM_GB = 7  # of 15 GB: weights load through system RAM, the desktop keeps the rest
 
@@ -141,6 +144,35 @@ def docker_command(p: dict[str, Any], utilization: float, ram_gb: int, cpus: int
     ]
 
 
+RAM_MARGIN_GB = 1.5  # what the desktop keeps on top of the container's limit
+
+
+def ram_available_gb(meminfo: Path = Path("/proc/meminfo")) -> float:
+    for line in meminfo.read_text().splitlines():
+        if line.startswith("MemAvailable:"):
+            return int(line.split()[1]) / 1024**2
+    raise SystemExit("cannot read MemAvailable from /proc/meminfo")
+
+
+def check_ram(ram_gb: int, available_gb: float) -> None:
+    """The container's hard limit only protects the desktop if that much RAM is actually free:
+    otherwise desktop + container together can still push the machine into swap."""
+    if available_gb < ram_gb + RAM_MARGIN_GB:
+        raise SystemExit(
+            f"Not starting: the server may use up to {ram_gb} GB of RAM, but only {available_gb:.1f} GB is "
+            f"available (needs {ram_gb + RAM_MARGIN_GB:.1f}). Close some programs (browser tabs, IDEs) and retry.")
+
+
+def ensure_image(image: str) -> None:
+    """Pull the server image in the open the first time: `docker run` would pull it silently
+    (several GB), and a start that prints nothing for many minutes looks like a hang."""
+    if docker("image", "inspect", image, check=False).returncode == 0:
+        return
+    print(f"downloading {image} (first time only, several GB; progress below) ...", file=sys.stderr)
+    if subprocess.run(["docker", "pull", image]).returncode != 0:
+        raise SystemExit(f"docker pull {image} failed")
+
+
 def wait_ready(timeout_s: float) -> None:
     """Poll /health until it answers. Fail fast if the container dies (e.g. out of memory)."""
     url = f"http://127.0.0.1:{PORT}/health"
@@ -174,6 +206,8 @@ def start(name: str, reserve_gb: float, ram_gb: int, timeout_s: float, dry_run: 
         stop(quiet=True)  # one model at a time
     total, free = gpu_memory_gb() if not dry_run else (8.0, 7.8)
     utilization = plan_memory(p["vram_gb"], total, free, reserve_gb)
+    if not dry_run:
+        check_ram(ram_gb, ram_available_gb())
     cpus = max(2, min(8, (os.cpu_count() or 4) - 4))  # the server mostly waits on the GPU
     cmd = docker_command(p, utilization, ram_gb, cpus)
     print(f"{name}: {p['model']}@{p['revision'][:10]}, GPU {free:.1f}/{total:.1f} GB free, "
@@ -182,6 +216,7 @@ def start(name: str, reserve_gb: float, ram_gb: int, timeout_s: float, dry_run: 
         print("docker " + " ".join(cmd))
         return p
     HF_CACHE.mkdir(parents=True, exist_ok=True)
+    ensure_image(p["image"])
     out = docker(*cmd, check=False)
     if out.returncode != 0:
         hint = ("\nIs the NVIDIA Container Toolkit installed and docker restarted?"
@@ -206,9 +241,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("start", help="start a profile (stops the running one first)")
     s.add_argument("profile")
-    s.add_argument("--reserve-gb", type=float, default=float(os.environ.get("APODIX_GPU_RESERVE_GB",
-                                                                            DEFAULT_RESERVE_GB)),
-                   help="GPU memory left for the desktop (default 1.2; 0.3 once the monitors are on the motherboard)")
+    s.add_argument("--reserve-gb", type=float, default=DEFAULT_RESERVE_GB,
+                   help="GPU memory left free (default 0.5 or APODIX_GPU_RESERVE_GB; 1.2 with monitors on the GPU)")
     s.add_argument("--ram-gb", type=int, default=DEFAULT_RAM_GB, help="hard system-RAM limit for the container")
     s.add_argument("--timeout", type=float, default=1800, help="seconds to wait (the first start downloads the model)")
     s.add_argument("--dry-run", action="store_true", help="print the docker command, start nothing")

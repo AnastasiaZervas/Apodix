@@ -7,7 +7,7 @@ without freezing it. Everything below runs outside any sandbox, as the normal de
 
 | What | Why | Check |
 |---|---|---|
-| NVIDIA driver 580 or newer | vLLM 0.35 images are built on CUDA 13 | `nvidia-smi` shows the card and driver ≥ 580 |
+| NVIDIA driver R595 (595.112.13 or newer in that branch): NVIDIA CUDA repo, `nvidia-driver-pinning-595`, then `nvidia-open` | the vLLM 0.35 image is built on CUDA 13.2, which NVIDIA pairs with R595 (R580 would run it only through minor-version compatibility); 595.112.13 fixes CVE-2026-65152 | `nvidia-smi` shows driver 595.x and CUDA 13.2 |
 | NVIDIA Container Toolkit, then `sudo systemctl restart docker` | lets Docker containers use the GPU | `docker run --rm --gpus all ubuntu nvidia-smi` |
 | Monitors on the motherboard outputs (iGPU) | the desktop then uses no NVIDIA memory, and the large profiles fit | `nvidia-smi` lists no `Xorg` / `gnome-shell` process |
 | `pip install -r requirements-ocr.txt --extra-index-url https://download.pytorch.org/whl/cpu` | the CPU Greek line recogniser (`greek_ocr`) | `python -c "import greekocr"` |
@@ -16,7 +16,10 @@ without freezing it. Everything below runs outside any sandbox, as the normal de
 ## 2. Safety built into the scripts
 
 - **One model at a time.** `scripts/serve.sh start` stops the running server first; the matrix stops it after every stage, also on errors and Ctrl+C.
-- **GPU memory.** Free memory is measured first; 1.2 GB stays free for the desktop (`--reserve-gb`, use 0.3 once the monitors are on the motherboard). A profile that does not fit is not started.
+- **GPU memory.** Free memory is measured first; 0.5 GB stays free (`--reserve-gb` or `APODIX_GPU_RESERVE_GB`; use 1.2 if the monitors are plugged into the NVIDIA card). A profile that does not fit is not started.
+- **Host memory.** The server is not started unless its RAM limit plus 1.5 GB is available, so desktop and container together cannot push the machine into swap.
+- **Failed runs are not finished.** A run with more than 5 % failed samples is rerun next time, and a stage whose input runs failed (e.g. P1 on `greek_ocr` transcripts) is skipped with the reason.
+- **First start.** The vLLM image (several GB) is pulled with visible progress before the server starts.
 - **System memory.** The container has a hard 7 GB RAM limit and no swap: a runaway process is killed inside the container, the desktop keeps running. It gets at most 8 CPU cores.
 - **Evaluation parallelism.** At most CPU count minus two concurrent workers.
 

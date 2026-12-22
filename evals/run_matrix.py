@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 import traceback
@@ -65,8 +66,36 @@ def stage_params(stage: dict[str, Any], experiment: str, datasets: list[str], sm
     return params
 
 
-def done(rid: str) -> bool:
-    return (REPORTS_ROOT / rid / "metrics.json").exists()
+MAX_ERROR_SHARE = 0.05  # a run with more failed samples than this is not finished: it is rerun
+
+
+def done(rid: str, root: Path | None = None) -> bool:
+    """A run counts as finished only if it exists and almost every sample went through.
+
+    A run that failed on every sample (a missing dependency, a dead server) leaves a report too;
+    treating it as finished would skip it forever and feed empty transcripts to later stages."""
+    path = (root or REPORTS_ROOT) / rid / "metrics.json"
+    if not path.exists():
+        return False
+    m = json.loads(path.read_text(encoding="utf-8"))
+    samples, errors = int(m.get("samples", 0)), int(m.get("errors", 0))
+    return samples > 0 and errors <= MAX_ERROR_SHARE * samples
+
+
+def first_error(rid: str, root: Path | None = None) -> str:
+    """The first sample error of a run, so a failed stage says why instead of only how often."""
+    path = (root or REPORTS_ROOT) / rid / "raw" / "predictions.jsonl"
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            err = json.loads(line).get("error") if line.strip() else None
+            if err:
+                return err
+    return "unknown"
+
+
+def needs(stage: dict[str, Any]) -> list[str]:
+    """The stage ids this stage reads through "@stage" references (e.g. cached OCR transcripts)."""
+    return re.findall(r'"@([\w.-]+)"', json.dumps(stage.get("params") or {}))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -106,6 +135,12 @@ def main(argv: list[str] | None = None) -> int:
             continue
         if not todo:
             continue
+        missing = [run_id(exp, ref, d, args.smoke) for ref in needs(stage) for d in todo
+                   if not done(run_id(exp, ref, d, args.smoke))]
+        if missing:  # e.g. P1 on greek_ocr transcripts while the greek_ocr stage failed
+            failures.append(sid)
+            print(f"   SKIPPED {sid}: its input runs are missing or failed: {', '.join(missing)}", file=sys.stderr)
+            continue
         try:
             if stage.get("serve"):
                 serve.start(stage["serve"], args.reserve_gb, serve.DEFAULT_RAM_GB, timeout_s=1800)
@@ -118,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
                              limit=SMOKE_LIMIT if args.smoke else None)
                 print(f"   {rid}: {result.summary['samples']} samples, {result.summary.get('errors', 0)} errors, "
                       f"{time.monotonic() - t0:.0f} s", file=sys.stderr)
+                if not done(rid):
+                    raise RuntimeError(f"{rid}: too many failed samples; first error: {first_error(rid)}")
         except KeyboardInterrupt:
             print("\ninterrupted: stopping the server", file=sys.stderr)
             if stage.get("serve"):
