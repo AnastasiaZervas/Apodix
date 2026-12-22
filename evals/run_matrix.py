@@ -143,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         try:
             if stage.get("serve"):
-                serve.start(stage["serve"], args.reserve_gb, serve.DEFAULT_RAM_GB, timeout_s=1800)
+                serve.start(stage["serve"], args.reserve_gb, timeout_s=1800)
             for d in todo:
                 rid = run_id(exp, sid, d, args.smoke)
                 task = dataset_info(d).get("task", "receipt_kie")

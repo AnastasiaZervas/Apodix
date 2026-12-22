@@ -36,6 +36,16 @@ def test_memory_plan_refuses_instead_of_starving_the_desktop(monkeypatch):
         serve.plan_memory(7.0, total_gb=8.0, free_gb=7.0, reserve_gb=1.2)
 
 
+def test_every_profile_has_a_ram_limit_and_a_bounded_image_cache():
+    for name in serve.load_profiles()["profiles"]:
+        p = serve.profile(name)
+        assert p["ram_gb"] in (6, 7), name
+        args = p["args"]
+        cache = args[len(args) - 1 - args[::-1].index("--mm-processor-cache-gb") + 1]  # the last one wins
+        assert float(cache) <= 1, name
+    assert serve.profile("paddle-vl")["ram_gb"] == 6 and serve.profile("nuextract3")["ram_gb"] == 7
+
+
 def test_server_does_not_start_when_the_desktop_would_run_short_of_ram(tmp_path):
     meminfo = tmp_path / "meminfo"
     meminfo.write_text("MemTotal:       16106236 kB\nMemAvailable:    9437184 kB\n")

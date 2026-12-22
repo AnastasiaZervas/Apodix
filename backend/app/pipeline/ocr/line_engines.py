@@ -30,6 +30,7 @@ GREEK_OCR_REPO = "fffoivos/greek-ocr"
 GREEK_OCR_REVISION = "2a7810267f876edff9ab7fb483efb8eb0ea1bdea"  # v0.11
 GREEK_OCR_TOOLKIT_COMMIT = "4716dd244c7f05deb22b220beab3cb15ee079ec2"
 LINE_HEIGHT = 48  # the recogniser's input height
+GREEK_OCR_CACHE = Path(os.environ.get("APODIX_CACHE", Path.home() / ".cache" / "apodix")) / "greek-ocr"
 
 
 @dataclass
@@ -88,8 +89,12 @@ class GreekOcrEngine:
             return self.model_dir / self.size if (self.model_dir / self.size).is_dir() else self.model_dir
         from huggingface_hub import snapshot_download
 
-        root = snapshot_download(GREEK_OCR_REPO, revision=GREEK_OCR_REVISION, allow_patterns=[f"{self.size}/*"])
-        return Path(root) / self.size
+        # The toolkit refuses symlinked release files (the Hugging Face cache is all symlinks) and
+        # checks every file's SHA-256 against the release manifest: download real files instead.
+        root = GREEK_OCR_CACHE / GREEK_OCR_REVISION
+        snapshot_download(GREEK_OCR_REPO, revision=GREEK_OCR_REVISION, allow_patterns=[f"{self.size}/*"],
+                          local_dir=root)
+        return root / self.size
 
     def read_lines(self, image: bytes) -> list[tuple[str, float]]:
         crops, _ = page_lines(image)

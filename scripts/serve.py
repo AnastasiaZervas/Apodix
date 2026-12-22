@@ -43,7 +43,6 @@ HF_CACHE = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface"
 # ~4 MB of the NVIDIA card); set APODIX_GPU_RESERVE_GB=1.2 if they are plugged into the NVIDIA card.
 DEFAULT_RESERVE_GB = float(os.environ.get("APODIX_GPU_RESERVE_GB", "0.5"))
 MAX_UTILIZATION = 0.92  # never hand vLLM more than this share of the card
-DEFAULT_RAM_GB = 7  # of 15 GB: weights load through system RAM, the desktop keeps the rest
 
 
 def load_profiles() -> dict[str, Any]:
@@ -54,7 +53,8 @@ def profile(name: str) -> dict[str, Any]:
     cfg = load_profiles()
     if name not in cfg["profiles"]:
         raise SystemExit(f"unknown profile {name!r}; known: {', '.join(cfg['profiles'])}")
-    p = {"max_model_len": cfg["defaults"]["max_model_len"], "max_num_seqs": cfg["defaults"]["max_num_seqs"],
+    d = cfg["defaults"]
+    p = {"max_model_len": d["max_model_len"], "max_num_seqs": d["max_num_seqs"], "ram_gb": d["ram_gb"],
          **cfg["profiles"][name]}
     p["args"] = list(cfg["defaults"].get("args", [])) + list(cfg["profiles"][name].get("args", []))
     p["image"] = cfg["image"]
@@ -200,8 +200,10 @@ def wait_ready(timeout_s: float) -> None:
     raise SystemExit(f"the server was not ready after {timeout_s:.0f} s and was stopped")
 
 
-def start(name: str, reserve_gb: float, ram_gb: int, timeout_s: float, dry_run: bool = False) -> dict[str, Any]:
+def start(name: str, reserve_gb: float, ram_gb: int | None = None, timeout_s: float = 1800,
+          dry_run: bool = False) -> dict[str, Any]:
     p = profile(name)
+    ram_gb = ram_gb or p["ram_gb"]
     if not dry_run:
         stop(quiet=True)  # one model at a time
     total, free = gpu_memory_gb() if not dry_run else (8.0, 7.8)
@@ -243,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("profile")
     s.add_argument("--reserve-gb", type=float, default=DEFAULT_RESERVE_GB,
                    help="GPU memory left free (default 0.5 or APODIX_GPU_RESERVE_GB; 1.2 with monitors on the GPU)")
-    s.add_argument("--ram-gb", type=int, default=DEFAULT_RAM_GB, help="hard system-RAM limit for the container")
+    s.add_argument("--ram-gb", type=int, help="hard system-RAM limit for the container (default: the profile's ram_gb)")
     s.add_argument("--timeout", type=float, default=1800, help="seconds to wait (the first start downloads the model)")
     s.add_argument("--dry-run", action="store_true", help="print the docker command, start nothing")
     sub.add_parser("stop")
@@ -259,7 +261,8 @@ def main(argv: list[str] | None = None) -> int:
         status()
     else:
         cfg = load_profiles()
-        print(json.dumps({n: {"model": p["model"], "vram_gb": p["vram_gb"]} for n, p in cfg["profiles"].items()},
+        print(json.dumps({n: {"model": p["model"], "vram_gb": p["vram_gb"], "ram_gb": profile(n)["ram_gb"]}
+                          for n, p in cfg["profiles"].items()},
                          indent=1))
     return 0
 
