@@ -50,9 +50,21 @@ def test_server_does_not_start_when_the_desktop_would_run_short_of_ram(tmp_path)
     meminfo = tmp_path / "meminfo"
     meminfo.write_text("MemTotal:       16106236 kB\nMemAvailable:    9437184 kB\n")
     assert serve.ram_available_gb(meminfo) == pytest.approx(9.0)
-    serve.check_ram(7, available_gb=9.0)  # 7 + 1.5 margin fits
-    with pytest.raises(SystemExit, match="Not starting.*7 GB of RAM.*8.0 GB"):
-        serve.check_ram(7, available_gb=8.0)
+    serve.check_ram(7, available_gb=8.0)  # 7 + 1.0 margin fits
+    with pytest.raises(SystemExit, match=r"Not starting.*7 GB of RAM.*7.9 GB is available \(needs 8.0\)"):
+        serve.check_ram(7, available_gb=7.9)
+
+
+def test_resource_peaks_come_from_the_containers_cgroup(monkeypatch, tmp_path):
+    scope = tmp_path / "system.slice" / "docker-abc123.scope"
+    scope.mkdir(parents=True)
+    (scope / "memory.peak").write_text(str(int(3.5 * 1024**3)))
+    (scope / "memory.max").write_text(str(6 * 1024**3))
+    monkeypatch.setattr(serve, "docker", lambda *a, **k: type("R", (), {"stdout": "abc123\n"})())
+    monkeypatch.setattr(serve, "gpu_memory_gb", lambda: (8.0, 1.25))
+    assert serve.resource_peaks(root=tmp_path) == {"ram_peak_gb": 3.5, "ram_limit_gb": 6.0, "gpu_used_gb": 6.75}
+    monkeypatch.setattr(serve, "docker", lambda *a, **k: type("R", (), {"stdout": ""})())  # nothing running
+    assert serve.resource_peaks(root=tmp_path)["ram_peak_gb"] is None
 
 
 def test_docker_command_limits_ram_and_binds_locally():
