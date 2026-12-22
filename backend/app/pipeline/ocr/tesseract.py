@@ -81,4 +81,14 @@ class TesseractEngine:
                 if f.exists():
                     models[f.name] = hashlib.sha256(f.read_bytes()).hexdigest()[:16]
         return {"name": self.name, "engine": tesseract_version(), "langs": self.langs, "psm": self.psm,
-                "oem": self.oem, "dpi": self.dpi, "tessdata": str(self.tessdata_dir), "models": models}
+                "oem": self.oem, "dpi": self.dpi, "tessdata": _portable(self.tessdata_dir), "models": models}
+
+
+def _portable(path: Path | None) -> str | None:
+    """Repo-relative path when possible: reports are published and must not leak local paths."""
+    if path is None:
+        return None
+    try:
+        return str(path.resolve().relative_to(REPO_ROOT))
+    except ValueError:
+        return path.name
