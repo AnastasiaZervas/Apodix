@@ -78,31 +78,33 @@ def stage_params(stage: dict[str, Any], experiment: str, datasets: list[str], sm
     return params
 
 
-MAX_ERROR_SHARE = 0.05  # a run with more failed samples than this is not finished: it is rerun
+MAX_CRASH_SHARE = 0.05  # a run where the code crashed on more samples than this is not finished: it is rerun
 
 
 def done(rid: str, root: Path | None = None) -> bool:
-    """A run counts as finished only if it exists and almost every sample went through.
+    """A run counts as finished only if it exists and the system worked on almost every sample.
 
-    A run that failed on every sample (a missing dependency, a dead server) leaves a report too;
-    treating it as finished would skip it forever and feed empty transcripts to later stages."""
+    Only crashes count (a missing dependency, a dead server): they leave a report too, and treating
+    it as finished would skip the run forever and feed empty transcripts to later stages. A method
+    that answers badly (the OCR finds no text, the model writes no valid JSON) has produced a
+    result: those samples are scored as wrong, and the run is finished. Reports written before
+    crashes were counted fall back to all errors."""
     path = (root or REPORTS_ROOT) / rid / "metrics.json"
     if not path.exists():
         return False
     m = json.loads(path.read_text(encoding="utf-8"))
-    samples, errors = int(m.get("samples", 0)), int(m.get("errors", 0))
-    return samples > 0 and errors <= MAX_ERROR_SHARE * samples
+    samples, crashes = int(m.get("samples", 0)), int(m.get("crashes", m.get("errors", 0)))
+    return samples > 0 and crashes <= MAX_CRASH_SHARE * samples
 
 
 def first_error(rid: str, root: Path | None = None) -> str:
-    """The first sample error of a run, so a failed stage says why instead of only how often."""
+    """The first crash of a run (else the first error), so a failed stage says why, not only how often."""
     path = (root or REPORTS_ROOT) / rid / "raw" / "predictions.jsonl"
-    if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            err = json.loads(line).get("error") if line.strip() else None
-            if err:
-                return err
-    return "unknown"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()] \
+        if path.exists() else []
+    errors = [r for r in rows if r.get("error")]
+    crashed = [r for r in errors if r.get("crashed")]
+    return (crashed or errors or [{"error": "unknown"}])[0]["error"]
 
 
 def needs(stage: dict[str, Any]) -> list[str]:
@@ -168,7 +170,8 @@ def main(argv: list[str] | None = None) -> int:
                 if not done(rid):
                     oom = stage.get("serve") and serve.out_of_memory()
                     oom = " The server ran out of its RAM limit." if oom else ""
-                    raise RuntimeError(f"{rid}: too many failed samples; first error: {first_error(rid)}.{oom}")
+                    raise RuntimeError(f"{rid}: the code crashed on too many samples; "
+                                       f"first error: {first_error(rid)}.{oom}")
             if stage.get("serve"):  # measured, not estimated: the numbers the RAM limits and the ADR use
                 peaks = {"profile": stage["serve"], **serve.resource_peaks()}
                 print(f"   server used: RAM peak {peaks['ram_peak_gb']} GB of {peaks['ram_limit_gb']} GB, "

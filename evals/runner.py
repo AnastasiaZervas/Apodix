@@ -45,6 +45,7 @@ class Prediction:
     extraction: dict | None = None  # receipt tasks
     text: str | None = None  # OCR tasks
     error: str | None = None
+    crashed: bool = False  # the predictor raised: a fault of the system, not an answer of the method
     latency_s: float = 0.0
     usage: dict[str, Any] | None = None
     evidence_text: str | None = None  # independent OCR read (P3)
@@ -175,7 +176,7 @@ def _timed(predictor: Predictor, sample: Sample) -> Prediction:
     try:
         pred = predictor.predict(sample)
     except Exception as exc:  # a crash on one sample is a scored failure, not a stopped run
-        pred = Prediction(sample.id, error=f"{type(exc).__name__}: {exc}")
+        pred = Prediction(sample.id, error=f"{type(exc).__name__}: {exc}", crashed=True)
     pred.latency_s = time.perf_counter() - t0
     return pred
 
@@ -271,7 +272,8 @@ def run(
         if cal is not None:
             summary["calibration"] = cal
     summary["latency_s"] = latency(predictions, wall)
-    summary["errors"] = sum(p.error is not None for p in predictions)
+    summary["errors"] = sum(p.error is not None for p in predictions)  # every unanswered sample, scored as wrong
+    summary["crashes"] = sum(p.crashed for p in predictions)  # of those, the ones where the code raised
 
     run_id = run_id or f"{datetime.now(UTC):%Y%m%d-%H%M%S}-{predictor.name}-{dataset}"
     result = RunResult(run_id, dataset, predictor.name, task, predictions, scores, summary, wall)
