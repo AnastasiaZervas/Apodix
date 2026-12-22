@@ -316,6 +316,25 @@ def summarize(scores: Sequence[SampleScore], fields: Sequence[str], **kw: Any) -
 
 # ── OCR: character error rate ───────────────────────────────────────────────
 
+def normalize_page(text: str) -> str:
+    """Page transcript for CER: blank lines dropped, runs of spaces collapsed, line breaks kept.
+    Spacing inside a receipt line is layout, not reading, so it is not counted as an error."""
+    lines = (" ".join(line.split()) for line in (text or "").splitlines())
+    return "\n".join(line for line in lines if line)
+
+
+# Greek capitals that are drawn exactly like a Latin capital in receipt fonts.
+_LOOKALIKE = str.maketrans("ΑΒΕΖΗΙΚΜΝΟΡΤΥΧ", "ABEZHIKMNOPTYX")
+_RULER_RE = re.compile(r"^[\W_]+$")
+
+
+def content_page(text: str) -> str:
+    """Page transcript reduced to its content: case, accents and look-alike Greek/Latin capitals
+    folded (no OCR can tell Α from A in a monospace font), ruler lines (=====) dropped."""
+    lines = (_norm_text(line).translate(_LOOKALIKE) for line in normalize_page(text).splitlines())
+    return "\n".join(line for line in lines if line and not _RULER_RE.match(line))
+
+
 def _nfc(s: str) -> str:
     return unicodedata.normalize("NFC", s)
 
@@ -349,17 +368,24 @@ def cer_by_group(rows: Sequence[tuple[str, str, str]], folded: bool = False) -> 
 
 
 def cer_estimate(
-    pairs: Sequence[tuple[str, str]], folded: bool = False, *, resamples: int = 2000, seed: int = 0
+    pairs: Sequence[tuple[str, str]], folded: bool = False, *, clusters: Sequence[str] | None = None,
+    resamples: int = 2000, seed: int = 0
 ) -> Estimate:
-    """Corpus CER with a bootstrap interval over lines (ratio of summed edits to summed characters)."""
+    """Corpus CER with a bootstrap interval (ratio of summed edits to summed characters).
+
+    Resamples lines, or whole clusters when given (the degradation levels of one receipt)."""
     counts = [cer_counts(g, p, folded) for g, p in pairs]
     total_chars = sum(n for _, n in counts)
     if not counts or total_chars == 0:
         return Estimate(float("nan"), float("nan"), float("nan"), 0)
+    groups: dict[str, list[tuple[int, int]]] = {}
+    for i, c in enumerate(counts):
+        groups.setdefault(clusters[i] if clusters else str(i), []).append(c)
+    units = [(sum(e for e, _ in g), sum(n for _, n in g)) for g in groups.values()]
     rng = random.Random(seed)
     ratios = []
     for _ in range(resamples):
-        draw = rng.choices(counts, k=len(counts))
+        draw = rng.choices(units, k=len(units))
         chars = sum(n for _, n in draw)
         ratios.append(sum(e for e, _ in draw) / chars if chars else 0.0)
     ratios.sort()

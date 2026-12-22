@@ -1,0 +1,155 @@
+import cv2
+import numpy as np
+import pytest
+from app.llm import FakeLlmClient
+from app.pipeline.ocr.line_engines import GreekOcrEngine, LineTesseractEngine, to_strip
+from app.pipeline.ocr.lines import blank_qr_codes, deskew, page_lines, rotate, segment_lines
+from app.pipeline.ocr.paddle_vl import TASK_PROMPT, PaddleVlOcrEngine
+from app.pipeline.strategies import OCR_ENGINES, STRATEGIES
+from app.pipeline.strategies.ocr_llm import OcrLlmStrategy
+
+LINES = ["SUPERMARKET 24", "TOTAL 12.50", "CARD 1234", "THANK YOU"]
+
+
+def _page(lines=LINES, angle: float = 0.0) -> np.ndarray:
+    img = np.full((60 + 45 * len(lines), 420), 235, np.uint8)
+    for i, text in enumerate(lines):
+        cv2.putText(img, text, (20, 50 + 45 * i), cv2.FONT_HERSHEY_SIMPLEX, 0.8, 40, 2)
+    return rotate(img, angle, border=235)
+
+
+def _png(gray: np.ndarray) -> bytes:
+    return cv2.imencode(".png", gray)[1].tobytes()
+
+
+def test_segmenter_finds_each_line_top_to_bottom():
+    boxes = segment_lines(_page())
+    assert len(boxes) == len(LINES)
+    assert [b.y0 for b in boxes] == sorted(b.y0 for b in boxes)
+    assert all(b.height < 45 for b in boxes)
+
+
+def test_specks_are_not_lines():
+    page = _page()
+    rng = np.random.default_rng(0)
+    for y, x in zip(rng.integers(0, page.shape[0], 40), rng.integers(0, page.shape[1], 40), strict=True):
+        page[y, x] = 0
+    assert len(segment_lines(page)) == len(LINES)
+
+
+@pytest.mark.parametrize("angle", [-3.0, 2.0])
+def test_deskew_recovers_small_rotation(angle):
+    straight, estimated = deskew(_page(angle=angle))
+    assert abs(estimated + angle) <= 0.5
+    assert len(segment_lines(straight)) == len(LINES)
+
+
+def test_qr_code_is_blanked_before_segmentation():
+    page = _page()
+    canvas = np.full((page.shape[0] + 200, page.shape[1]), 235, np.uint8)
+    canvas[: page.shape[0]] = page
+    rng = np.random.default_rng(1)
+    cells = rng.integers(0, 2, (21, 21)).astype(np.uint8) * 200 + 30  # QR-like grid of modules
+    canvas[page.shape[0] + 30: page.shape[0] + 30 + 147, 130:277] = cv2.resize(cells, (147, 147),
+                                                                                interpolation=cv2.INTER_NEAREST)
+    blanked, found = blank_qr_codes(canvas)
+    assert found == 1 and len(segment_lines(blanked)) == len(LINES)
+
+
+def test_page_lines_reports_what_it_did():
+    crops, info = page_lines(_png(_page(angle=1.5)))
+    assert len(crops) == len(LINES) and info["lines"] == len(LINES) and "skew_deg" in info
+
+
+def test_to_strip_has_recogniser_shape():
+    strip = to_strip(np.full((30, 300), 255, np.uint8))
+    assert strip.shape == (48, 480) and strip.dtype == np.float32 and strip.max() == 1.0
+
+
+class FakeRecognizer:
+    def __init__(self):
+        self.batches = []
+
+    def recognize(self, strips, bs=16):
+        self.batches.append(strips)
+        return [(f"line {i}", 0.9) for i in range(len(strips))]
+
+
+def test_greek_ocr_joins_recognised_lines():
+    fake = FakeRecognizer()
+    engine = GreekOcrEngine(recognizer=fake)
+    assert engine.read(_png(_page())) == "\n".join(f"line {i}" for i in range(len(LINES)))
+    assert all(s.shape[0] == 48 for s in fake.batches[0])
+
+
+def test_greek_ocr_without_toolkit_says_how_to_install(monkeypatch):
+    import builtins
+
+    real_import = builtins.__import__
+
+    def no_toolkit(name, *a, **kw):
+        if name.startswith("greekocr") or name == "torch":
+            raise ImportError(name)
+        return real_import(name, *a, **kw)
+
+    monkeypatch.setattr(builtins, "__import__", no_toolkit)
+    with pytest.raises(RuntimeError, match="requirements-ocr.txt"):
+        GreekOcrEngine().read(_png(_page()))
+
+
+def test_greek_ocr_describe_pins_model_and_toolkit():
+    d = GreekOcrEngine(recognizer=FakeRecognizer()).describe()
+    assert d["revision"] and d["toolkit_commit"] and d["segmenter"] == "projection-v1"
+
+
+def test_tesseract_lines_reads_each_line():
+    pytest.importorskip("shutil").which("tesseract") or pytest.skip("tesseract not installed")
+    text = LineTesseractEngine().read(_png(_page()))
+    assert len(text.splitlines()) == len(LINES) and "12.50" in text  # letters may come back as Greek look-alikes
+
+
+def test_paddle_vl_sends_image_and_task_prompt():
+    fake = FakeLlmClient("ΣΥΝΟΛΟ 12,50\n")
+    engine = PaddleVlOcrEngine(fake)
+    assert engine.read(_png(_page())) == "ΣΥΝΟΛΟ 12,50"
+    content = fake.calls[0]["messages"][0]["content"]
+    assert content[0]["type"] == "image_url" and content[1]["text"] == TASK_PROMPT
+    assert fake.calls[0]["json_schema"] is None
+
+
+class FixedOcr:
+    name = "fixed"
+
+    def __init__(self, text):
+        self.text = text
+
+    def read(self, image):
+        return self.text
+
+    def describe(self):
+        return {"name": self.name}
+
+
+def test_ocr_llm_sends_fenced_transcript_and_keeps_it(good_receipt):
+    fake = FakeLlmClient(good_receipt.model_dump_json())
+    res = OcrLlmStrategy(FixedOcr("ΣΚΛΑΒΕΝΙΤΗΣ\nΣΥΝΟΛΟ 11,20"), fake).extract(b"img")
+    assert res.extraction == good_receipt and res.ocr_text == "ΣΚΛΑΒΕΝΙΤΗΣ\nΣΥΝΟΛΟ 11,20"
+    user = fake.calls[0]["messages"][1]["content"]
+    assert "<receipt_ocr>\nΣΚΛΑΒΕΝΙΤΗΣ\nΣΥΝΟΛΟ 11,20\n</receipt_ocr>" in user
+    assert fake.calls[0]["json_schema"] is not None
+
+
+def test_ocr_llm_with_empty_transcript_does_not_call_the_model():
+    fake = FakeLlmClient("{}")
+    res = OcrLlmStrategy(FixedOcr("  \n"), fake).extract(b"img")
+    assert res.extraction is None and res.error == "OCR returned no text" and fake.calls == []
+
+
+def test_ocr_llm_picks_engine_by_name():
+    s = STRATEGIES["ocr_llm"](ocr="tesseract_lines", client=FakeLlmClient("{}"))
+    assert s.name == "ocr_llm[tesseract_lines]" and s.describe()["ocr"]["name"] == "tesseract_lines"
+
+
+def test_all_ocr_engines_are_registered():
+    assert {"tesseract", "tesseract_line", "tesseract_lines", "greek_ocr", "greek_ocr_x1",
+            "paddle_vl"} <= set(OCR_ENGINES)

@@ -99,3 +99,40 @@ def test_reports_contain_no_absolute_local_paths(data_root, tmp_path):
         assert str(Path.home()) not in text and os.sep + "home" + os.sep not in text
     assert _portable(runner.REPO_ROOT / "v1-android" / "x") == "v1-android/x"
     assert _portable(Path("/somewhere/else/tessdata")) == "tessdata"
+
+
+class PrintedTextOcr:
+    """An OCR engine that 'reads' the receipt perfectly, by looking up the printed text."""
+
+    name = "perfect_ocr"
+
+    def __init__(self, texts: dict[int, str]):
+        self.texts = texts
+
+    def read(self, image: bytes) -> str:
+        return self.texts[len(image)]
+
+    def describe(self):
+        return {"name": self.name}
+
+
+def test_ocr_engine_on_receipts_is_scored_against_printed_text(data_root, monkeypatch, tmp_path):
+    from evals.datasets.common import load
+
+    samples = load("gr_synth_dev", data_root=data_root)
+    texts = {len(s.image.read_bytes()): s.meta["text"] for s in samples}
+    monkeypatch.setitem(runner.OCR_ENGINES, "perfect_ocr", lambda: PrintedTextOcr(texts))
+    r = runner.run(runner.make_predictor("perfect_ocr", "receipt_kie"), "gr_synth_dev", data_root=data_root,
+                   reports_root=tmp_path, run_id="ocr", resamples=50)
+    assert r.task == "ocr_page"
+    assert r.summary["cer"]["all"].value == 0.0 and set(r.summary["groups"]) == {"0", "1", "2", "3"}
+    assert "| Severity | Receipts | CER | CER, content |" in (tmp_path / "ocr" / "summary.md").read_text("utf-8")
+
+
+def test_content_view_ignores_lookalikes_rulers_and_spacing():
+    from evals.metrics import content_page, normalize_page
+
+    gold = "ΑΡ. 036229   10/03/26\n=====\n\nΣΥΝΟΛΟ   12,50"
+    read = "AP. 036229 10/03/26\nΣύνολο 12,50"
+    assert normalize_page(gold) == "ΑΡ. 036229 10/03/26\n=====\nΣΥΝΟΛΟ 12,50"
+    assert content_page(gold) == content_page(read)

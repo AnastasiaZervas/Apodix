@@ -1,0 +1,115 @@
+"""OCR engines that read a receipt one line at a time, on top of `lines.page_lines`.
+
+tesseract_lines  Tesseract told each crop is a single line (--psm 7). EXP-000 showed this
+                 setting nearly halves Tesseract's error rate on Greek lines.
+greek_ocr        fffoivos/greek-ocr v0.11, a small CTC line recogniser trained on Greek
+                 print (CPU, 15-60 MB). Needs the optional toolkit: requirements-ocr.txt.
+
+Both share the segmenter, so a difference between them is a difference in recognition.
+"""
+
+from __future__ import annotations
+
+import importlib.metadata
+import os
+import threading
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import cv2
+import numpy as np
+
+from app.pipeline.ocr.lines import page_lines
+from app.pipeline.ocr.tesseract import TesseractEngine
+
+SEGMENTER = "projection-v1"  # bump when lines.py changes behaviour
+
+# Pinned: the model release and the toolkit commit that can load it (codec v2.1+t0 needs e1eb758 or later).
+GREEK_OCR_REPO = "fffoivos/greek-ocr"
+GREEK_OCR_REVISION = "2a7810267f876edff9ab7fb483efb8eb0ea1bdea"  # v0.11
+GREEK_OCR_TOOLKIT_COMMIT = "4716dd244c7f05deb22b220beab3cb15ee079ec2"
+LINE_HEIGHT = 48  # the recogniser's input height
+
+
+@dataclass
+class LineTesseractEngine:
+    name: str = "tesseract_lines"
+    tesseract: TesseractEngine = field(default_factory=lambda: TesseractEngine(name="tesseract_line", psm=7))
+
+    def read(self, image: bytes) -> str:
+        crops, _ = page_lines(image)
+        return "\n".join(self.tesseract.read_array(c).strip() for c in crops)
+
+    def describe(self) -> dict[str, Any]:
+        return {"name": self.name, "segmenter": SEGMENTER, "recogniser": self.tesseract.describe()}
+
+
+def to_strip(crop: np.ndarray, height: int = LINE_HEIGHT) -> np.ndarray:
+    """Grayscale line crop -> height×W float32 array with 1.0 = white (the recogniser's input)."""
+    h, w = crop.shape[:2]
+    new_w = max(1, round(w * height / max(1, h)))
+    resized = cv2.resize(crop, (new_w, height), interpolation=cv2.INTER_AREA if h > height else cv2.INTER_CUBIC)
+    return resized.astype(np.float32) / 255.0
+
+
+@dataclass
+class GreekOcrEngine:
+    """Line recogniser from github.com/fffoivos/greek-ocr-toolkit, with our segmenter in front.
+
+    `recognizer` can be injected (tests); otherwise the release is downloaded from the Hugging
+    Face cache (or read from APODIX_GREEK_OCR_DIR) and loaded on first use. Torch threads are
+    capped so parallel evaluation workers do not oversubscribe the CPU.
+    """
+
+    name: str = "greek_ocr"
+    size: str = "x2"
+    model_dir: Path | None = field(default_factory=lambda: _env_path("APODIX_GREEK_OCR_DIR"))
+    torch_threads: int = 2
+    batch_size: int = 32
+    recognizer: Any = None
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def _load(self) -> Any:
+        with self._lock:
+            if self.recognizer is None:
+                try:
+                    import torch
+                    from greekocr.deploy.docling_plugin.recognizer.inference import Recognizer
+                except ImportError as exc:
+                    raise RuntimeError("greek_ocr needs the optional OCR dependencies: "
+                                       "pip install -r requirements-ocr.txt") from exc
+                torch.set_num_threads(self.torch_threads)
+                self.recognizer = Recognizer(str(self._release_dir()), device="cpu")
+        return self.recognizer
+
+    def _release_dir(self) -> Path:
+        if self.model_dir is not None:
+            return self.model_dir / self.size if (self.model_dir / self.size).is_dir() else self.model_dir
+        from huggingface_hub import snapshot_download
+
+        root = snapshot_download(GREEK_OCR_REPO, revision=GREEK_OCR_REVISION, allow_patterns=[f"{self.size}/*"])
+        return Path(root) / self.size
+
+    def read_lines(self, image: bytes) -> list[tuple[str, float]]:
+        crops, _ = page_lines(image)
+        if not crops:
+            return []
+        return self._load().recognize([to_strip(c) for c in crops], bs=self.batch_size)
+
+    def read(self, image: bytes) -> str:
+        return "\n".join(text for text, _ in self.read_lines(image))
+
+    def describe(self) -> dict[str, Any]:
+        try:
+            toolkit = importlib.metadata.version("greek-ocr-toolkit")
+        except importlib.metadata.PackageNotFoundError:
+            toolkit = None
+        return {"name": self.name, "model": f"{GREEK_OCR_REPO}/{self.size}", "revision": GREEK_OCR_REVISION,
+                "toolkit": toolkit, "toolkit_commit": GREEK_OCR_TOOLKIT_COMMIT, "segmenter": SEGMENTER,
+                "line_height": LINE_HEIGHT, "device": "cpu", "torch_threads": self.torch_threads}
+
+
+def _env_path(var: str) -> Path | None:
+    value = os.environ.get(var)
+    return Path(value) if value else None
