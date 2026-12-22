@@ -36,6 +36,15 @@ def test_memory_plan_refuses_instead_of_starving_the_desktop(monkeypatch):
         serve.plan_memory(7.0, total_gb=8.0, free_gb=7.0, reserve_gb=1.2)
 
 
+def test_server_does_not_start_when_the_desktop_would_run_short_of_ram(tmp_path):
+    meminfo = tmp_path / "meminfo"
+    meminfo.write_text("MemTotal:       16106236 kB\nMemAvailable:    9437184 kB\n")
+    assert serve.ram_available_gb(meminfo) == pytest.approx(9.0)
+    serve.check_ram(7, available_gb=9.0)  # 7 + 1.5 margin fits
+    with pytest.raises(SystemExit, match="Not starting.*7 GB of RAM.*8.0 GB"):
+        serve.check_ram(7, available_gb=8.0)
+
+
 def test_docker_command_limits_ram_and_binds_locally():
     cmd = serve.docker_command(serve.profile("qwen35-4b"), 0.8, ram_gb=7, cpus=8)
     joined = " ".join(cmd)
@@ -78,6 +87,29 @@ def test_stage_params_resolve_references_and_point_at_the_server():
 
 def test_cpu_stages_get_no_model_settings():
     assert run_matrix.stage_params({"id": "ocr-t", "strategy": "tesseract"}, "E", ["d"], False) == {}
+
+
+def _report(root, rid, samples, errors, first_error=None):
+    d = root / rid
+    (d / "raw").mkdir(parents=True)
+    (d / "metrics.json").write_text(json.dumps({"samples": samples, "errors": errors}), encoding="utf-8")
+    rows = [{"sample_id": "s0", "error": first_error}] if first_error else []
+    (d / "raw" / "predictions.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+
+
+def test_a_run_that_failed_is_not_finished(tmp_path):
+    _report(tmp_path, "ok", samples=100, errors=5)
+    _report(tmp_path, "broken", samples=5, errors=5, first_error="RuntimeError: install requirements-ocr.txt")
+    assert run_matrix.done("ok", root=tmp_path)
+    assert not run_matrix.done("broken", root=tmp_path)  # rerun, not skipped forever
+    assert not run_matrix.done("never-ran", root=tmp_path)
+    assert "requirements-ocr" in run_matrix.first_error("broken", root=tmp_path)
+
+
+def test_stages_know_which_runs_they_read():
+    stage = {"params": {"ocr": "cached", "ocr_settings": {"runs": "@ocr-greek_ocr"}}}
+    assert run_matrix.needs(stage) == ["ocr-greek_ocr"]
+    assert run_matrix.needs({"strategy": "tesseract"}) == []
 
 
 # ── Cached OCR ───────────────────────────────────────────────────────────────
