@@ -113,11 +113,12 @@ def test_cpu_stages_get_no_model_settings():
     assert run_matrix.stage_params({"id": "ocr-t", "strategy": "tesseract"}, "E", ["d"], False) == {}
 
 
-def _report(root, rid, samples, errors, first_error=None):
+def _report(root, rid, samples, errors, first_error=None, crashes=None):
     d = root / rid
     (d / "raw").mkdir(parents=True)
-    (d / "metrics.json").write_text(json.dumps({"samples": samples, "errors": errors}), encoding="utf-8")
-    rows = [{"sample_id": "s0", "error": first_error}] if first_error else []
+    metrics = {"samples": samples, "errors": errors} | ({} if crashes is None else {"crashes": crashes})
+    (d / "metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
+    rows = [{"sample_id": "s0", "error": first_error, "crashed": bool(crashes)}] if first_error else []
     (d / "raw" / "predictions.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
 
 
@@ -128,6 +129,14 @@ def test_a_run_that_failed_is_not_finished(tmp_path):
     assert not run_matrix.done("broken", root=tmp_path)  # rerun, not skipped forever
     assert not run_matrix.done("never-ran", root=tmp_path)
     assert "requirements-ocr" in run_matrix.first_error("broken", root=tmp_path)
+
+
+def test_a_method_that_answers_badly_has_still_finished(tmp_path):
+    # The OCR found no text on 1 of 5 receipts: a wrong answer, scored as such, not a fault to rerun.
+    _report(tmp_path, "no-text", samples=5, errors=1, first_error="OCR returned no text", crashes=0)
+    _report(tmp_path, "dead-server", samples=5, errors=5, first_error="APIConnectionError: refused", crashes=5)
+    assert run_matrix.done("no-text", root=tmp_path)
+    assert not run_matrix.done("dead-server", root=tmp_path)
 
 
 def test_experiments_are_chosen_by_name():

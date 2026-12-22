@@ -61,7 +61,7 @@ def test_strategy_crash_is_a_scored_failure_not_a_stopped_run(data_root, monkeyp
     monkeypatch.setitem(STRATEGIES, "flaky", FlakyStrategy)
     r = runner.run(runner.make_predictor("flaky", "receipt_kie"), "gr_synth_dev", data_root=data_root,
                    reports_root=None, resamples=100)
-    assert r.summary["errors"] == 6
+    assert r.summary["errors"] == 6 and r.summary["crashes"] == 6  # raised: a fault, not an answer
     assert r.summary["valid_output"].value == 0.5
     assert all(p.error.startswith("RuntimeError") for p in r.predictions if p.error)
 
