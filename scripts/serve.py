@@ -144,7 +144,8 @@ def docker_command(p: dict[str, Any], utilization: float, ram_gb: int, cpus: int
     ]
 
 
-RAM_MARGIN_GB = 1.5  # what the desktop keeps on top of the container's limit
+RAM_MARGIN_GB = 1.0  # what the desktop keeps on top of the container's limit (8 GB of swap behind it)
+CGROUP_ROOT = Path("/sys/fs/cgroup")
 
 
 def ram_available_gb(meminfo: Path = Path("/proc/meminfo")) -> float:
@@ -161,6 +162,34 @@ def check_ram(ram_gb: int, available_gb: float) -> None:
         raise SystemExit(
             f"Not starting: the server may use up to {ram_gb} GB of RAM, but only {available_gb:.1f} GB is "
             f"available (needs {ram_gb + RAM_MARGIN_GB:.1f}). Close some programs (browser tabs, IDEs) and retry.")
+
+
+def _cgroup_file(container_id: str, name: str, root: Path = CGROUP_ROOT) -> Path | None:
+    """The container's cgroup v2 file (systemd driver: system.slice/docker-<id>.scope)."""
+    for candidate in (root / "system.slice" / f"docker-{container_id}.scope" / name,
+                      root / "docker" / container_id / name):
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def resource_peaks(root: Path = CGROUP_ROOT) -> dict[str, Any]:
+    """What the running server really used: peak RAM of its container (the kernel's own record)
+    and GPU memory in use (vLLM allocates its share up front, so in use is the peak).
+    Best effort: missing numbers are None, never an error."""
+    out: dict[str, Any] = {"ram_peak_gb": None, "ram_limit_gb": None, "gpu_used_gb": None}
+    cid = docker("inspect", "-f", "{{.Id}}", CONTAINER, check=False).stdout.strip()
+    for key, name in (("ram_peak_gb", "memory.peak"), ("ram_limit_gb", "memory.max")):
+        f = _cgroup_file(cid, name, root) if cid else None
+        text = f.read_text().strip() if f else ""
+        if text.isdigit():
+            out[key] = round(int(text) / 1024**3, 2)
+    try:
+        total, free = gpu_memory_gb()
+        out["gpu_used_gb"] = round(total - free, 2)
+    except SystemExit:
+        pass
+    return out
 
 
 def ensure_image(image: str) -> None:

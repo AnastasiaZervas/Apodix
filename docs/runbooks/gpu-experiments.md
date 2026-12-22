@@ -17,7 +17,7 @@ without freezing it. Everything below runs outside any sandbox, as the normal de
 
 - **One model at a time.** `scripts/serve.sh start` stops the running server first; the matrix stops it after every stage, also on errors and Ctrl+C.
 - **GPU memory.** Free memory is measured first; 0.5 GB stays free (`--reserve-gb` or `APODIX_GPU_RESERVE_GB`; use 1.2 if the monitors are plugged into the NVIDIA card). A profile that does not fit is not started.
-- **Host memory.** The server is not started unless its RAM limit plus 1.5 GB is available (7.5 GB for small models, 8.5 GB for large ones), so desktop and container together cannot push the machine into swap. Close the browser and the IDE before a long run.
+- **Host memory.** The server is not started unless its RAM limit plus 1.0 GB is available (7 GB for small models, 8 GB for large ones), so desktop and container together cannot push the machine into swap. Close the browser and the IDE before a long run. Each GPU stage records what its server really used (peak RAM from the container's cgroup, GPU memory) in `serving.json` next to its report: the RAM limits are tuned from these numbers.
 - **Failed runs are not finished.** A run with more than 5 % failed samples is rerun next time, and a stage whose input runs failed (e.g. P1 on `greek_ocr` transcripts) is skipped with the reason.
 - **First start.** The vLLM image (several GB) is pulled with visible progress before the server starts.
 - **System memory.** The container has a hard RAM limit and no swap (`ram_gb` per profile: 6 GB, 7 for models with more than ~4 GB of weights): a runaway process is killed inside the container, the desktop keeps running. vLLM's processed-image cache is capped at 1 GB (default 4 GB, held twice). It gets at most 8 CPU cores.

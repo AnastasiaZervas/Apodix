@@ -155,6 +155,13 @@ def main(argv: list[str] | None = None) -> int:
                       f"{time.monotonic() - t0:.0f} s", file=sys.stderr)
                 if not done(rid):
                     raise RuntimeError(f"{rid}: too many failed samples; first error: {first_error(rid)}")
+            if stage.get("serve"):  # measured, not estimated: the numbers the RAM limits and the ADR use
+                peaks = {"profile": stage["serve"], **serve.resource_peaks()}
+                print(f"   server used: RAM peak {peaks['ram_peak_gb']} GB of {peaks['ram_limit_gb']} GB, "
+                      f"GPU {peaks['gpu_used_gb']} GB", file=sys.stderr)
+                for d in todo:
+                    (REPORTS_ROOT / run_id(exp, sid, d, args.smoke) / "serving.json").write_text(
+                        json.dumps(peaks, indent=2) + "\n", encoding="utf-8")
         except KeyboardInterrupt:
             print("\ninterrupted: stopping the server", file=sys.stderr)
             if stage.get("serve"):
