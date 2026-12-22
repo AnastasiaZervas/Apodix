@@ -1,6 +1,6 @@
-# Running the experiment matrix on the GPU
+# Running the experiments on the GPU
 
-How to run EXP-001 (every pipeline on the same data) on one desktop with an 8 GB NVIDIA card,
+How to run the experiments (one file each in `evals/experiments/`: EXP-001 = P1, OCR then a text model; EXP-002 = P2, vision model; EXP-003 = P3, vision model with OCR cross-check, each set up after the previous one's results) on one desktop with an 8 GB NVIDIA card,
 without freezing it. Everything below runs outside any sandbox, as the normal desktop user.
 
 ## 1. One-time setup
@@ -15,7 +15,7 @@ without freezing it. Everything below runs outside any sandbox, as the normal de
 
 ## 2. Safety built into the scripts
 
-- **One model at a time.** `scripts/serve.sh start` stops the running server first; the matrix stops it after every stage, also on errors and Ctrl+C.
+- **One model at a time.** `scripts/serve.sh start` stops the running server first; the experiment runner stops it after every stage, also on errors and Ctrl+C.
 - **GPU memory.** Free memory is measured first; 0.5 GB stays free (`--reserve-gb` or `APODIX_GPU_RESERVE_GB`; use 1.2 if the monitors are plugged into the NVIDIA card). A profile that does not fit is not started.
 - **Host memory.** The container's RAM limit is the profile's `ram_gb`, lowered to what is available now minus 1 GB for the desktop; the server is not started below 4 GB. If vLLM needs more than its limit, the kernel kills the container, never a desktop program, and the stage reports that the server ran out of its RAM limit. Close the browser and the IDE before a long run. Each GPU stage records what its server really used (peak RAM from the container's cgroup, GPU memory) in `serving.json` next to its report: the RAM limits are tuned from these numbers.
 - **Failed runs are not finished.** A run with more than 5 % failed samples is rerun next time, and a stage whose input runs failed (e.g. P1 on `greek_ocr` transcripts) is skipped with the reason.
@@ -27,10 +27,10 @@ without freezing it. Everything below runs outside any sandbox, as the normal de
 
 ```bash
 scripts/serve.sh status                       # GPU memory now
-python evals/run_matrix.py --dry-run          # the plan
-python evals/run_matrix.py --smoke            # 5 receipts per stage: checks every server and strategy (~30 min,
-                                              # mostly first-time model downloads)
-python evals/run_matrix.py                    # the full matrix, unattended; rerun the same command to resume
+python evals/run_matrix.py --experiment EXP-001 --dry-run   # the plan
+python evals/run_matrix.py --experiment EXP-001 --smoke     # 5 receipts per stage: checks every server and
+                                                            # strategy (mostly first-time model downloads)
+python evals/run_matrix.py --experiment EXP-001             # everything, unattended; rerun to resume
 ```
 
 One server by hand, for a quick look:
@@ -50,4 +50,4 @@ scripts/serve.sh stop
 | `the server ran out of its RAM limit` | The limit was lowered to what was free and vLLM needed more. Close programs and rerun the stage. |
 | `docker run failed … gpu` | Container Toolkit missing, or Docker not restarted after installing it. |
 | `the server stopped while starting` | Usually out of GPU memory during start-up; the last log lines are printed. Lower `max_model_len` in `docker/vllm/profiles.yaml`. |
-| A stage `FAILED` | The matrix records it and continues; rerun it with `--only <stage>`. |
+| A stage `FAILED` | The runner records it and continues; rerun it with `--experiment EXP-00N --only <stage>`. |

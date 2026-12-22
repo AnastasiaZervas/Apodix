@@ -1,0 +1,56 @@
+# EXP-001 (P1): the receipt is read by an OCR engine on the CPU, then a text model on the GPU
+# turns the transcript into the receipt JSON.
+#
+#   python evals/run_matrix.py --experiment EXP-001 --dry-run   # what would run, in order
+#   python evals/run_matrix.py --experiment EXP-001 --smoke     # 5 dev receipts per stage: checks the plumbing
+#   python evals/run_matrix.py --experiment EXP-001             # everything; rerun the same command to resume
+#
+# Deployment constraint: in production the extraction model and the embedding model
+# (Qwen3-Embedding-0.6B, ~2.1 GiB) share the 8 GB card, so only text models that fit next to it
+# are candidates. The OCR runs on the CPU and costs no GPU memory.
+#   qwen35-08b-text  ~2.3 GiB + embedding = ~4.4 GiB    qwen35-2b-text  ~3.0 GiB + embedding = ~5.1 GiB
+#
+# Stages run in order. A stage with `serve` starts that vLLM profile (docker/vllm/profiles.yaml)
+# and stops it afterwards, so one model is on the GPU at a time. Finished runs are skipped.
+# Reports: evals/reports/runs/EXP-001-<stage>-<dataset>/. `@stage` in params stands for the run
+# ids of that stage (one per dataset): how the text models reuse the OCR transcripts.
+
+experiment: EXP-001
+datasets: [gr_synth_dev, gr_synth_test, sroie, cord]
+workers: 4            # concurrent requests: vLLM batches them; capped to the CPU count minus two
+
+stages:
+  # ── OCR engines on the CPU: page CER on GR-Synth, transcripts kept for the text models ──
+  - id: ocr-tesseract
+    strategy: tesseract            # v1's setting: whole page, --psm 3
+  - id: ocr-tesseract_lines
+    strategy: tesseract_lines      # our segmenter + Tesseract per line
+  - id: ocr-greek_ocr
+    strategy: greek_ocr            # our segmenter + fffoivos/greek-ocr x2 (CPU, requirements-ocr.txt)
+    workers: 3                     # each worker runs 2 torch threads
+
+  # ── OCR transcript -> text model ─────────────────────────────────────────────
+  - id: p1-tesseract-qwen35-08b
+    serve: qwen35-08b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-tesseract"}}
+  - id: p1-tesseract_lines-qwen35-08b
+    serve: qwen35-08b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-tesseract_lines"}}
+  - id: p1-greek_ocr-qwen35-08b
+    serve: qwen35-08b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-greek_ocr"}}
+  - id: p1-tesseract-qwen35-2b
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-tesseract"}}
+  - id: p1-tesseract_lines-qwen35-2b
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-tesseract_lines"}}
+  - id: p1-greek_ocr-qwen35-2b
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-greek_ocr"}}

@@ -86,8 +86,9 @@ def test_text_profiles_drop_the_vision_encoder():
 # ── Matrix ───────────────────────────────────────────────────────────────────
 
 
-def test_matrix_refers_only_to_known_things():
-    m = run_matrix.load_matrix()
+@pytest.mark.parametrize("path", sorted(run_matrix.EXPERIMENTS.glob("*.yaml")), ids=lambda p: p.stem)
+def test_experiments_refer_only_to_known_things(path):
+    m = run_matrix.load_matrix(path)
     ids = [s["id"] for s in m["stages"]]
     profiles = serve.load_profiles()["profiles"]
     for i, stage in enumerate(m["stages"]):
@@ -127,6 +128,12 @@ def test_a_run_that_failed_is_not_finished(tmp_path):
     assert not run_matrix.done("broken", root=tmp_path)  # rerun, not skipped forever
     assert not run_matrix.done("never-ran", root=tmp_path)
     assert "requirements-ocr" in run_matrix.first_error("broken", root=tmp_path)
+
+
+def test_experiments_are_chosen_by_name():
+    assert run_matrix.experiment_file("EXP-001").name == "EXP-001.yaml"
+    with pytest.raises(SystemExit, match="unknown experiment 'EXP-999'; known: EXP-001"):
+        run_matrix.experiment_file("EXP-999")
 
 
 def test_stages_know_which_runs_they_read():
