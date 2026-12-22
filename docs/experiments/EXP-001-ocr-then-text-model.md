@@ -1,0 +1,186 @@
+# EXP-001: OCR on the CPU, then a text model (P1)
+
+| | |
+|---|---|
+| **Status** | Running: smoke test (5 receipts per stage) |
+| **Started** | 2026-12-22 |
+| **Configuration** | [`evals/experiments/EXP-001.yaml`](../../evals/experiments/EXP-001.yaml) |
+| **Runs** | `evals/reports/runs/EXP-001-*` |
+| **Question** | If an OCR engine reads the receipt first and a small language model then structures the transcript, how many receipts come out fully correct, and which OCR engine helps most? |
+| **Baseline** | [EXP-000](EXP-000-v1-baseline.md): Apodix v1 gets merchant + date + total right on 12.0 % of Greek receipts and every critical field on 0 %. |
+
+## Goal
+
+Measure pipeline P1 (OCR, then a text model) on the same data and metrics as EXP-000. The result answers two questions:
+
+1. **Which OCR engine?** Tesseract on the whole page (v1's setting), Tesseract line by line, or a small Greek line recogniser.
+2. **Which text model size?** Qwen3.5 at 0.8B or 2B parameters.
+
+The best OCR engine from this experiment is also the OCR side of [EXP-003](EXP-003-vision-with-ocr-crosscheck.md).
+
+## Constraint: what has to fit on the GPU
+
+In production, the extraction model and the embedding model used by the assistant's search run **at the same time on one 8 GB card** (RTX 3070 Ti, about 7.5 GB usable). Only candidates that fit next to the embedding model, with room left for three concurrent users, are tested. The OCR engines run on the CPU and use no GPU memory.
+
+| Text model | Alone | + Qwen3-Embedding-0.6B (~2.1 GB) | + multilingual-e5-small (~1.2 GB) |
+|---|---:|---:|---:|
+| Qwen3.5-0.8B (bf16) | ~2.3 GB | ~4.4 GB, 3.1 GB free | ~3.5 GB, 4.0 GB free |
+| Qwen3.5-2B (AWQ 4-bit) | ~3.0 GB | ~5.1 GB, 2.4 GB free | ~4.2 GB, 3.3 GB free |
+
+Estimates from the model configurations: weights, plus about 1 GB of runtime per server, plus KV cache for 3 users × 6,144 tokens. Qwen3.5 keeps a KV cache in only one layer in four, so three users cost 0.2 GB. Every stage records the real figures in `serving.json`, and they will replace these estimates in the results.
+
+**Left out, and why:**
+
+| Candidate | Why it is not tested |
+|---|---|
+| PaddleOCR-VL-1.8 (OCR on the GPU) | P1 with it needs three GPU models in production (OCR, text model, embedding). Three runtimes of about 1 GB each leave no room. |
+| Qwen3.5-4B text | About 7.4 GB next to the embedding model: no memory left for users. |
+
+## Candidates
+
+| Step | Candidate | What it is | Runs on |
+|---|---|---|---|
+| OCR | `tesseract` | Tesseract 5, whole page, `--psm 3`: v1's setting | CPU |
+| OCR | `tesseract_lines` | Our segmenter cuts the receipt into lines; Tesseract reads each one (`--psm 7`) | CPU |
+| OCR | `greek_ocr` | Our segmenter + [fffoivos/greek-ocr](https://huggingface.co/fffoivos/greek-ocr) x2, a 60 MB line recogniser trained on Greek print | CPU |
+| Text model | `qwen35-08b-text` | [Qwen/Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B), official bf16, vision encoder not loaded | GPU (vLLM) |
+| Text model | `qwen35-2b-text` | [cyankiwi/Qwen3.5-2B-AWQ-4bit](https://huggingface.co/cyankiwi/Qwen3.5-2B-AWQ-4bit), 4-bit weights, vision encoder not loaded | GPU (vLLM) |
+
+Every model is pinned to a Hugging Face commit in [`docker/vllm/profiles.yaml`](../../docker/vllm/profiles.yaml), so a rerun serves the same weights.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph host["Desktop (Debian 12)"]
+        data[("Datasets<br/>GR-Synth, SROIE, CORD<br/>with ground truth")]
+        runner["run_matrix.py<br/>--experiment EXP-001"]
+        subgraph cpu["CPU"]
+            ocr["OCR engines<br/>tesseract · tesseract_lines · greek_ocr"]
+        end
+        serve["serve.py<br/>GPU and RAM checks"]
+        reports[("Reports<br/>metrics.json · summary.md<br/>predictions.jsonl · serving.json")]
+        hf[("Model cache<br/>~/.cache/huggingface")]
+        subgraph gpu["Docker container · vllm/vllm-openai:v0.35.0 · RTX 3070 Ti"]
+            llm["Qwen3.5 0.8B or 2B, text only<br/>OpenAI API on 127.0.0.1:8001"]
+        end
+    end
+    data -->|receipts| runner
+    runner -->|image| ocr
+    ocr -->|transcript| runner
+    runner -->|start / stop| serve
+    serve -->|docker run, RAM limit, no swap| gpu
+    hf -.->|mounted read-only weights| llm
+    runner -->|prompt + JSON schema| llm
+    llm -->|receipt JSON| runner
+    runner -->|scores| reports
+```
+
+- **One model on the GPU at a time.** Each stage starts its server and stops it when the stage ends, also on an error or Ctrl+C.
+- **The model weights are not in the image.** The container mounts the Hugging Face cache. Each model downloads once, the first time a stage needs it.
+- **Safety limits.** The container's RAM limit is the profile's 6 GB, lowered to the RAM available minus 1 GB, with no swap. If vLLM needs more, the kernel kills the container, never a desktop program. The server is not started with less than 4 GB available.
+
+## Data flow
+
+```mermaid
+flowchart TB
+    subgraph once["Once per OCR engine (CPU)"]
+        img["Receipt image"] --> seg["Line segmenter<br/>(tesseract_lines, greek_ocr)"]
+        seg --> rec["OCR engine"]
+        img -.->|whole page| rec
+        rec --> cache[("Transcript per image<br/>keyed by SHA-256")]
+    end
+    subgraph per["Once per combination (OCR × text model)"]
+        cache --> prompt["Prompt extract-v1<br/>transcript fenced in receipt_ocr tags"]
+        prompt --> model["Qwen3.5 on vLLM<br/>guided decoding: output must match the receipt JSON schema"]
+        model --> parse["Parse and repair JSON<br/>11 fields"]
+        parse --> checks["Validators<br/>ΑΦΜ check digit · VAT lines · totals"]
+        checks --> score["Score against ground truth<br/>per field, bootstrap 95 % CI"]
+        truth[("Ground truth")] --> score
+        score --> out[("metrics.json · summary.md")]
+    end
+```
+
+1. **OCR runs once per engine.** The three OCR stages read every image once and store each transcript under the image's SHA-256. The six text-model stages replay those transcripts ([`CachedOcrEngine`](../../backend/app/pipeline/ocr/cached.py)). Both text models therefore see exactly the same text, and a difference between them is a difference between models.
+2. **Prompt.** One prompt (`extract-v1`) for every model. The transcript is fenced in `<receipt_ocr>` tags that it cannot close, and card numbers are masked first.
+3. **Guided decoding.** vLLM only lets the model produce JSON that matches the receipt schema. The output always parses, and text printed on a receipt cannot make the model do anything else (prompt injection).
+4. **Validators.** The extraction is checked as the production pipeline would check it: the ΑΦΜ check digit, VAT rate × net = VAT on each line, net + VAT = total, and the sum of the items.
+5. **Scoring.** Each field is compared with the ground truth. Intervals are 95 % bootstrap intervals; on GR-Synth the four degradation levels of a receipt are resampled together.
+
+## Procedure
+
+| # | Stage | OCR | Text model | Measures |
+|---|---|---|---|---|
+| 1 | `ocr-tesseract` | tesseract | – | CER, transcripts |
+| 2 | `ocr-tesseract_lines` | tesseract_lines | – | CER, transcripts |
+| 3 | `ocr-greek_ocr` | greek_ocr | – | CER, transcripts |
+| 4 | `p1-tesseract-qwen35-08b` | tesseract | Qwen3.5-0.8B | extraction |
+| 5 | `p1-tesseract_lines-qwen35-08b` | tesseract_lines | Qwen3.5-0.8B | extraction |
+| 6 | `p1-greek_ocr-qwen35-08b` | greek_ocr | Qwen3.5-0.8B | extraction |
+| 7 | `p1-tesseract-qwen35-2b` | tesseract | Qwen3.5-2B | extraction |
+| 8 | `p1-tesseract_lines-qwen35-2b` | tesseract_lines | Qwen3.5-2B | extraction |
+| 9 | `p1-greek_ocr-qwen35-2b` | greek_ocr | Qwen3.5-2B | extraction |
+
+1. **Smoke test:** 5 GR-Synth dev receipts per stage. It checks that every OCR engine, server and parser works end to end. Its numbers are not results.
+2. **Full run:** every stage on all four datasets.
+
+| Dataset | Samples | Scored |
+|---|---:|---|
+| GR-Synth dev (seed 1000) | 25 receipts × 4 degradation levels = 100 | all 11 fields; used for checks only |
+| GR-Synth test (seed 2000) | 100 × 4 = 400 | all 11 fields; **the decision is made here** |
+| SROIE 2019 test | 347 | merchant, date, total |
+| CORD v2 test | 100 | total, tax, items |
+
+Sampling: temperature 0 and a fixed seed. Up to 4 concurrent requests per stage (vLLM batches them); `greek_ocr` uses 3 CPU workers with 2 threads each.
+
+## Metrics and decision rule
+
+| Metric | Meaning |
+|---|---|
+| **All critical fields correct** | % of receipts with merchant name, ΑΦΜ, date and total all correct. **The primary metric.** |
+| Field accuracy | Per field, for all 11 fields |
+| CER | Character error rate of the OCR transcript, raw and folded (case, accents, look-alike Greek/Latin capitals) |
+| Hallucination rate | Values that do not appear on the receipt |
+| Latency p50 / p95, throughput | Seconds per receipt, receipts per second |
+| Peak RAM and GPU memory | Measured from the container's cgroup and `nvidia-smi` |
+
+**Decision rule.** The winner is the combination with the highest *all critical fields correct* on GR-Synth test. If two combinations are within each other's confidence intervals, the one using less GPU memory wins: it leaves more room for concurrent users. The OCR engine of the winner moves on to EXP-003.
+
+## Results
+
+### Smoke test (5 receipts per stage; plumbing check, not results)
+
+| Stage | CER | CER, folded | Latency p50 | Errors | Status |
+|---|---:|---:|---:|---:|---|
+| `ocr-tesseract` | 44.3 % | 29.4 % | 1.1 s | 0 / 5 | works |
+| `ocr-tesseract_lines` | 37.3 % | 34.4 % | 5.3 s | 0 / 5 | works |
+| `ocr-greek_ocr` | 17.7 % | 14.8 % | 93 s (includes the first model download) | 0 / 5 | works |
+| `p1-*-qwen35-08b` | | | | | running |
+| `p1-*-qwen35-2b` | | | | | pending |
+
+### Full run
+
+Pending.
+
+## Threats to validity
+
+- **Synthetic Greek receipts.** GR-Synth is cleaner than real receipts (no paper texture or printer artefacts), so real-world accuracy is probably lower. A small private set of real receipts would measure the gap.
+- **Quantisation differs between sizes.** The 0.8B model runs in bf16 and the 2B in 4-bit AWQ. The comparison is between the deployable versions of each model, not between sizes at equal precision.
+- **Memory figures are estimates** until the full run records the measured peaks.
+
+## Reproduce
+
+```bash
+python evals/run_matrix.py --experiment EXP-001 --dry-run   # the plan
+python evals/run_matrix.py --experiment EXP-001 --smoke     # 5 receipts per stage
+python evals/run_matrix.py --experiment EXP-001             # everything; rerun the same command to resume
+```
+
+Setup (NVIDIA driver R595, Container Toolkit, the OCR dependencies) is in [`docs/runbooks/gpu-experiments.md`](../runbooks/gpu-experiments.md).
+
+## Log
+
+| Date | Change |
+|---|---|
+| 2026-12-22 | Experiment defined: 3 CPU OCR engines × Qwen3.5-0.8B and 2B. PaddleOCR-VL and Qwen3.5-4B left out (do not fit next to the embedding model). |
+| 2026-12-22 | Smoke test: the three OCR stages pass. |
