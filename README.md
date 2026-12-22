@@ -67,6 +67,12 @@ Evaluation data (about 450 MB, test splits only) is pinned by commit hash and ch
 .venv/bin/python scripts/fetch_data.py          # or: --only cord|sroie|greek_lines
 ```
 
+No public dataset of Greek receipts exists, so v2 also generates one: GR-SynthReceipts, synthetic receipts with exact ground truth (valid ΑΦΜ, VAT analysis, ΜΑΡΚ and QR), each rendered at four degradation levels from a clean scan to a faded, creased photo:
+
+```bash
+.venv/bin/python scripts/generate_gr_synth.py     # dev: 25 receipts, test: 100 (x4 levels)
+```
+
 ## Versioning
 
 Tags follow [Semantic Versioning](https://semver.org/): `v1.x` is the Android app and `v2.x` the AI rebuild. Each v2 milestone ships as a pre-release (`v2.0.0-alpha.N`). Release notes are published in [GitHub Releases](https://github.com/AnastasiaZervas/Apodix/releases).

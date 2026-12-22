@@ -103,12 +103,19 @@ def iter_processed(out_dir: Path) -> Iterator[Sample]:
 
 
 def load(name: str, data_root: Path = DATA_ROOT, limit: int | None = None) -> list[Sample]:
-    """Load a prepared dataset. `limit` takes the first N samples (stable order) for quick runs."""
-    out_dir = data_root / "processed" / name
-    if not (out_dir / "annotations.jsonl").exists():
-        raise FileNotFoundError(
-            f"dataset {name!r} is not prepared in {out_dir}. Run: python scripts/fetch_data.py --only {name}"
+    """Load a prepared (data/processed/) or generated (data/synthetic/) dataset.
+
+    `limit` takes the first N samples, in stable order, for quick runs.
+    """
+    candidates = [data_root / "processed" / name, data_root / "synthetic" / name]
+    out_dir = next((d for d in candidates if (d / "annotations.jsonl").exists()), None)
+    if out_dir is None:
+        hint = (
+            "python scripts/generate_gr_synth.py"
+            if name.startswith("gr_synth")
+            else f"python scripts/fetch_data.py --only {name}"
         )
+        raise FileNotFoundError(f"dataset {name!r} is not prepared under {data_root}. Run: {hint}")
     samples: list[Sample] = []
     for sample in iter_processed(out_dir):
         samples.append(sample)
