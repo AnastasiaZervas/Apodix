@@ -1,0 +1,9 @@
+# Optional: CPU line recogniser fffoivos/greek-ocr (OCR engines greek_ocr, greek_ocr_x1).
+# Not needed for the tests, the API or the GPU models. Install on top of requirements-dev.txt:
+#   pip install -r requirements-ocr.txt --extra-index-url https://download.pytorch.org/whl/cpu
+# The CPU build of torch is ~200 MB instead of several GB with CUDA.
+torch>=2.6
+safetensors>=0.7
+huggingface_hub>=0.34
+# Pinned to the commit the model release v0.11 was checked against (app/pipeline/ocr/line_engines.py).
+greek-ocr-toolkit[readers] @ git+https://github.com/fffoivos/greek-ocr-toolkit@4716dd244c7f05deb22b220beab3cb15ee079ec2

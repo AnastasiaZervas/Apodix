@@ -41,6 +41,14 @@ def _vlm_nuextract(**kwargs: Any):
     return NuExtractStrategy(**kwargs)
 
 
+@register_strategy("ocr_llm")
+def _ocr_llm(**kwargs: Any):
+    """P1: OCR engine (ocr=<engine name>) then a text model structures the transcript."""
+    from app.pipeline.strategies.ocr_llm import OcrLlmStrategy
+
+    return OcrLlmStrategy(**kwargs)
+
+
 @register_ocr("tesseract")
 def _tesseract(**kwargs: Any):
     """v1 settings: whole page, automatic layout analysis (--psm 3)."""
@@ -55,3 +63,35 @@ def _tesseract_line(**kwargs: Any):
     from app.pipeline.ocr.tesseract import TesseractEngine
 
     return TesseractEngine(name="tesseract_line", psm=7, **kwargs)
+
+
+@register_ocr("tesseract_lines")
+def _tesseract_lines(**kwargs: Any):
+    """Our line segmenter, then Tesseract on each line (--psm 7)."""
+    from app.pipeline.ocr.line_engines import LineTesseractEngine
+
+    return LineTesseractEngine(**kwargs)
+
+
+@register_ocr("greek_ocr")
+def _greek_ocr(**kwargs: Any):
+    """Our line segmenter, then the fffoivos/greek-ocr x2 recogniser (CPU)."""
+    from app.pipeline.ocr.line_engines import GreekOcrEngine
+
+    return GreekOcrEngine(**kwargs)
+
+
+@register_ocr("greek_ocr_x1")
+def _greek_ocr_x1(**kwargs: Any):
+    """The smallest greek-ocr recogniser (3.8 M parameters): the speed end of the trade-off."""
+    from app.pipeline.ocr.line_engines import GreekOcrEngine
+
+    return GreekOcrEngine(name="greek_ocr_x1", size="x1", **kwargs)
+
+
+@register_ocr("paddle_vl")
+def _paddle_vl(**kwargs: Any):
+    """PaddleOCR-VL-1.8 (0.9B VLM, GPU) served by vLLM, whole receipt with the "OCR:" prompt."""
+    from app.pipeline.ocr.paddle_vl import PaddleVlOcrEngine
+
+    return PaddleVlOcrEngine(**kwargs)

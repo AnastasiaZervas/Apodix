@@ -140,7 +140,7 @@ REFERENCE_PREDICTORS: dict[str, Callable[[str], Predictor]] = {
 def make_predictor(name: str, task: str, **kwargs: Any) -> Predictor:
     if name in REFERENCE_PREDICTORS:
         return REFERENCE_PREDICTORS[name](task)
-    if task == "ocr_line":
+    if task == "ocr_line" or (name in OCR_ENGINES and name not in STRATEGIES):
         if name not in OCR_ENGINES:
             raise KeyError(f"unknown OCR engine {name!r}; known: {sorted(OCR_ENGINES) + sorted(REFERENCE_PREDICTORS)}")
         return OcrPredictor(name, **kwargs)
@@ -213,9 +213,13 @@ def run(
 ) -> RunResult:
     info = dataset_info(dataset, data_root)
     task = info.get("task", "receipt_kie")
-    if task != predictor.task:
+    if isinstance(predictor, OcrPredictor) and task == "receipt_kie":
+        task = "ocr_page"  # an OCR engine on whole receipts, scored against the printed text
+    elif task != predictor.task:
         raise ValueError(f"{predictor.name} is a {predictor.task} predictor but {dataset} is a {task} dataset")
     samples = load(dataset, data_root=data_root, limit=limit)
+    if task == "ocr_page" and not all("text" in s.meta for s in samples):
+        raise ValueError(f"{dataset} has no printed text to score OCR against (only synthetic datasets do)")
     fields: list[str] = info["scored_fields"]
 
     t0 = time.perf_counter()
@@ -223,9 +227,10 @@ def run(
         predictions = list(pool.map(lambda s: _timed(predictor, s), samples))
     wall = time.perf_counter() - t0
 
-    if task == "ocr_line":
+    if task in ("ocr_line", "ocr_page"):
         scores: list[m.SampleScore] = []
-        summary = summarize_ocr(samples, predictions)
+        summary = summarize_ocr(samples, predictions) if task == "ocr_line" else summarize_ocr_page(
+            samples, predictions, resamples=resamples)
     else:
         scores = [
             m.score_sample(s.id, s.gold, p.extraction, fields, cluster=_cluster(s),
@@ -260,6 +265,25 @@ def summarize_ocr(samples: Sequence[Sample], preds: Sequence[Prediction]) -> dic
         "cer_folded": with_ci(True),
         "groups": {g: sum(1 for r in rows if r[0] == g) for g in groups},
     }
+
+
+def summarize_ocr_page(samples: Sequence[Sample], preds: Sequence[Prediction], resamples: int = 2000
+                       ) -> dict[str, Any]:
+    """CER of whole-receipt transcripts against the printed text, by degradation level."""
+    pairs = [(str(s.meta.get("severity", "all")), s.meta["text"], p.text or "", _cluster(s))
+             for s, p in zip(samples, preds, strict=True)]
+    groups = sorted({r[0] for r in pairs})
+
+    def with_ci(view: Callable[[str], str]) -> dict[str, m.Estimate]:
+        rows = [(g, view(gold), view(pred), c) for g, gold, pred, c in pairs]
+        out = {}
+        for g in groups + ["all"]:
+            sel = [r for r in rows if g in ("all", r[0])]
+            out[g] = m.cer_estimate([(r[1], r[2]) for r in sel], clusters=[r[3] for r in sel], resamples=resamples)
+        return out
+
+    return {"samples": len(samples), "group_by": "severity", "cer": with_ci(m.normalize_page),
+            "cer_folded": with_ci(m.content_page), "groups": {g: sum(1 for r in pairs if r[0] == g) for g in groups}}
 
 
 def latency(preds: Sequence[Prediction], wall: float) -> dict[str, float]:
@@ -357,10 +381,17 @@ def render_summary(r: RunResult, config: dict) -> str:
         "",
     ]
     lat = s.get("latency_s", {})
-    if r.task == "ocr_line":
+    if r.task in ("ocr_line", "ocr_page"):
+        if r.task == "ocr_line":
+            unit, group, col = "Lines", "Script class", "CER, folded"
+            note = "Folded ignores case, accents and repeated spaces."
+        else:
+            unit, group, col = "Receipts", "Severity", "CER, content"
+            note = ("Whole receipts against the printed text; blank lines and spacing ignored. Content also folds "
+                    "case, accents and look-alike Greek/Latin capitals (Α/A, Ρ/P) and drops ruler lines (=====).")
         lines += ["## Character error rate (lower is better)", "",
-                  "Edits per 100 reference characters. Folded ignores case, accents and repeated spaces.", "",
-                  "| Script class | Lines | CER | CER, folded |", "|---|---:|---:|---:|"]
+                  f"Edits per 100 reference characters. {note}", "",
+                  f"| {group} | {unit} | CER | {col} |", "|---|---:|---:|---:|"]
         for g, n in s["groups"].items():
             lines.append(f"| {g} | {n} | {s['cer'][g].fmt()} | {s['cer_folded'][g].fmt()} |")
         lines.append(f"| **all** | {s['samples']} | **{s['cer']['all'].fmt()}** | **{s['cer_folded']['all'].fmt()}** |")
