@@ -15,6 +15,7 @@ that fails is recorded and the matrix moves on; the exit code says whether any f
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import re
 import sys
@@ -207,6 +208,8 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             if stage.get("serve"):
                 serve.stop(quiet=True)
+            predictor = None  # drop the stage's engines: a GPU OCR session would keep its memory into the next stage
+            gc.collect()
 
     if not args.dry_run:
         print(f"\nfinished in {(time.monotonic() - t_start) / 60:.0f} min; "

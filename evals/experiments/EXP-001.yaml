@@ -8,9 +8,9 @@
 # Deployment constraint: in production the extraction model and the embedding model
 # (Qwen3-Embedding-0.6B, ~2.1 GiB) share the 8 GB card, so only text models that fit next to it
 # are candidates (budgeted with the larger embedding model, as it is not chosen yet). Three OCR engines run
-# on the CPU and cost no GPU memory; ppocr_el runs on the GPU and adds about 0.6 GiB.
-#   qwen35-08b-text  ~2.3 GiB + embedding = ~4.4 GiB (+ ppocr_el ~5.0)
-#   qwen35-2b-text   ~3.0 GiB + embedding = ~5.1 GiB (+ ppocr_el ~5.7)
+# on the CPU and cost no GPU memory; ppocr_el runs on the GPU and adds about 0.7 GiB (measured).
+#   qwen35-08b-text  ~2.3 GiB + embedding = ~4.4 GiB (+ ppocr_el ~5.1)
+#   qwen35-2b-text   ~3.0 GiB + embedding = ~5.1 GiB (+ ppocr_el ~5.8)
 #
 # Stages run in order. A stage with `serve` starts that vLLM profile (docker/vllm/profiles.yaml)
 # and stops it afterwards, so one model is on the GPU at a time. Finished runs are skipped.
@@ -31,7 +31,7 @@ stages:
     strategy: greek_ocr            # our segmenter + fffoivos/greek-ocr x2 (CPU, requirements-ocr.txt)
     workers: 3                     # each worker runs 2 torch threads
   - id: ocr-ppocr_el
-    strategy: ppocr_el             # PP-OCRv5 detector + official Greek recogniser, GPU (ONNX Runtime)
+    strategy: ppocr_el             # PP-OCRv5 mobile detector (1,600 px) + official Greek recogniser, GPU
     runs_on: GPU                   # in this process, no server: its GPU and RAM use go to serving.json too
     workers: 2                     # one GPU session, shared
 
