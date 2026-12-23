@@ -117,6 +117,22 @@ def speed_table(x: Experiment) -> str:
     return "\n".join(rows)
 
 
+def code_versions(x: Experiment) -> str:
+    """Every commit the reports were written from, with how many each. A long run that is stopped,
+    fixed and resumed writes its reports from several commits; naming only one would hide that."""
+    counts: dict[str, int] = {}
+    for s in x.m["stages"]:
+        cfgs = [x.run(s["id"], d, "config.json") for d in s.get("datasets") or x.datasets]
+        if s.get("latency_probe", True):
+            cfgs.append(x.probe(s["id"], "config.json"))
+        for cfg in filter(None, cfgs):
+            git = cfg.get("git") or {}
+            key = git.get("commit", "")[:12] + (" (uncommitted changes)" if git.get("dirty") else "")
+            counts[key] = counts.get(key, 0) + 1
+    ranked = sorted(counts.items(), key=lambda kv: -kv[1])
+    return ", ".join(f"`{k}` ({n} report{'' if n == 1 else 's'})" for k, n in ranked)
+
+
 def environment(x: Experiment) -> str:
     configs = [c for s in x.m["stages"]
                for c in (x.probe(s["id"], "config.json"), x.run(s["id"], x.main, "config.json")) if c]
@@ -126,8 +142,8 @@ def environment(x: Experiment) -> str:
         if hw:
             gpu = hw.get("gpu") or {}
             return (f"Measured on: {hw.get('cpu')} ({hw.get('cpu_count')} threads), {hw.get('ram_gb')} GB RAM, "
-                    f"{gpu.get('name')} ({gpu.get('memory')}, driver {gpu.get('driver')}); "
-                    f"code `{(cfg.get('git') or {}).get('commit', '')[:12]}`.")
+                    f"{gpu.get('name')} ({gpu.get('memory')}, driver {gpu.get('driver')}). "
+                    f"Code: {code_versions(x)}.")
     return "Measured on: – (no report carries a hardware fingerprint yet)."
 
 
