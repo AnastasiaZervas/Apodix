@@ -20,8 +20,11 @@ result.
   (`expo-build-properties`, `usesCleartextTraffic`). WireGuard already encrypts the traffic; TLS on the
   API would add a second layer and is the step before exposing it any other way.
 - The app asks for the camera only (photo library access when you pick a photo); location and
-  microphone permissions are blocked. The photo file may still carry EXIF (location, device) when it
-  leaves the phone; the server re-encodes every photo without metadata before storing it.
+  microphone permissions are blocked.
+- Photos are shrunk on the phone to 2,400 px on the long side and re-encoded as JPEG before they are
+  sent (`src/photo.ts`): a few hundred KB instead of several MB through the tunnel, and the camera's
+  EXIF (location, device) stays behind. The server applies the same limit and strips metadata again,
+  whatever arrives. To check on the first device test: a photo taken in portrait arrives upright.
 
 ## Build (no Expo account, no cloud: everything on your machine)
 

@@ -7,6 +7,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import { api, type Connection, type Receipt } from "./src/api";
 import { loadConnection, saveConnection } from "./src/connection";
+import { preparePhoto } from "./src/photo";
 import { ListScreen } from "./src/screens/ListScreen";
 import { ReceiptScreen } from "./src/screens/ReceiptScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
@@ -32,14 +33,15 @@ export default function App() {
       Alert.alert("Χωρίς άδεια", source === "camera" ? "Η εφαρμογή χρειάζεται την κάμερα." : "Η εφαρμογή χρειάζεται τις φωτογραφίες.");
       return;
     }
-    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.85, exif: false };
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 1, exif: false };
     const picked = source === "camera"
       ? await ImagePicker.launchCameraAsync(options)
       : await ImagePicker.launchImageLibraryAsync(options);
     if (picked.canceled || !picked.assets.length) return;
     setReading(true);
     try {
-      setView({ name: "receipt", receipt: await api.upload(connection, picked.assets[0].uri) });
+      const photo = await preparePhoto(picked.assets[0]); // shrunk on the phone, see src/photo.ts
+      setView({ name: "receipt", receipt: await api.upload(connection, photo) });
     } catch (e) {
       Alert.alert("Δεν διαβάστηκε", (e as Error).message);
     } finally {
