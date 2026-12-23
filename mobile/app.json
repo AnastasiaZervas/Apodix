@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Apodix",
+    "slug": "apodix",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.apodix.app",
+      "permissions": ["CAMERA"],
+      "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.ACCESS_FINE_LOCATION",
+                             "android.permission.ACCESS_COARSE_LOCATION"]
+    },
+    "plugins": [
+      ["expo-image-picker", {
+        "cameraPermission": "Η κάμερα χρειάζεται για να φωτογραφίσεις αποδείξεις.",
+        "photosPermission": "Οι φωτογραφίες χρειάζονται για να διαλέξεις μια απόδειξη από τη συλλογή.",
+        "microphonePermission": false
+      }],
+      "expo-secure-store",
+      ["expo-build-properties", {
+        "android": { "usesCleartextTraffic": true }
+      }]
+    ]
+  }
+}
