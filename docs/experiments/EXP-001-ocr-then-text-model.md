@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Smoke test passed for the first 9 stages. PP-OCRv5 Greek added (3 stages): smoke test pending, then the full run of all 12. |
+| **Status** | Smoke test passed for all 12 stages (no crash). Next: the full run. |
 | **Started** | 2026-12-22 |
 | **Configuration** | [`evals/experiments/EXP-001.yaml`](../../evals/experiments/EXP-001.yaml) |
 | **Runs** | `evals/reports/runs/EXP-001-*` |
@@ -20,14 +20,14 @@ The best OCR engine from this experiment is also the OCR side of [EXP-003](EXP-0
 
 ## Constraint: what has to fit on the GPU
 
-In production, the extraction model and the embedding model used by the assistant's search run **at the same time on one 8 GB card** (RTX 3070 Ti, about 7.5 GB usable). Only candidates that fit next to the embedding model, with room left for three concurrent users, are tested. The embedding model is chosen later (phase B), so the budget uses the larger candidate. Three OCR engines run on the CPU and use no GPU memory; PP-OCRv5 runs on the GPU and adds about 0.6 GB.
+In production, the extraction model and the embedding model used by the assistant's search run **at the same time on one 8 GB card** (RTX 3070 Ti, about 7.5 GB usable). Only candidates that fit next to the embedding model, with room left for three concurrent users, are tested. The embedding model is chosen later (phase B), so the budget uses the larger candidate. Three OCR engines run on the CPU and use no GPU memory; PP-OCRv5 runs on the GPU and adds about 0.7 GB (measured).
 
 | Text model | Alone | + Qwen3-Embedding-0.6B (~2.1 GB) | + multilingual-e5-small (~1.2 GB) |
 |---|---:|---:|---:|
 | Qwen3.5-0.8B (bf16) | ~2.3 GB | ~4.4 GB, 3.1 GB free | ~3.5 GB, 4.0 GB free |
 | Qwen3.5-2B (AWQ 4-bit) | ~3.0 GB | ~5.1 GB, 2.4 GB free | ~4.2 GB, 3.3 GB free |
-| Qwen3.5-0.8B + PP-OCRv5 on the GPU | ~2.9 GB | ~5.0 GB, 2.5 GB free | ~4.1 GB, 3.4 GB free |
-| Qwen3.5-2B + PP-OCRv5 on the GPU | ~3.6 GB | ~5.7 GB, 1.8 GB free | ~4.8 GB, 2.7 GB free |
+| Qwen3.5-0.8B + PP-OCRv5 on the GPU | ~3.0 GB | ~5.1 GB, 2.4 GB free | ~4.2 GB, 3.3 GB free |
+| Qwen3.5-2B + PP-OCRv5 on the GPU | ~3.7 GB | ~5.8 GB, 1.7 GB free | ~4.9 GB, 2.6 GB free |
 
 Estimates from the model configurations: weights, plus about 1 GB of runtime per server, plus KV cache for 3 users × 6,144 tokens. Qwen3.5 keeps a KV cache in only one layer in four, so three users cost 0.2 GB. Every stage records the real figures in `serving.json`, and they will replace these estimates in the results.
 
@@ -49,7 +49,7 @@ Estimates from the model configurations: weights, plus about 1 GB of runtime per
 | OCR | `tesseract` | Tesseract 5, whole page, `--psm 3`: v1's setting | CPU |
 | OCR | `tesseract_lines` | Our segmenter cuts the receipt into lines; Tesseract reads each one (`--psm 7`) | CPU |
 | OCR | `greek_ocr` | Our segmenter + [fffoivos/greek-ocr](https://huggingface.co/fffoivos/greek-ocr) x2, a 60 MB line recogniser trained on Greek print | CPU |
-| OCR | `ppocr_el` | PP-OCRv5 server text detector + the official Greek recogniser [el_PP-OCRv5_mobile_rec](https://huggingface.co/PaddlePaddle/el_PP-OCRv5_mobile_rec_onnx) (ONNX, 88 + 8 MB, Apache-2.0), run by [RapidOCR](https://github.com/RapidAI/RapidOCR) on ONNX Runtime. Detected regions are joined into printed lines. | GPU |
+| OCR | `ppocr_el` | PP-OCRv5 mobile text detector (input capped at 1,600 px) + the official Greek recogniser [el_PP-OCRv5_mobile_rec](https://huggingface.co/PaddlePaddle/el_PP-OCRv5_mobile_rec_onnx) (ONNX, 5 + 8 MB, Apache-2.0), run by [RapidOCR](https://github.com/RapidAI/RapidOCR) on ONNX Runtime. Detected regions are joined into printed lines. | GPU |
 | Text model | `qwen35-08b-text` | [Qwen/Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B), official bf16, vision encoder not loaded | GPU (vLLM) |
 | Text model | `qwen35-2b-text` | [cyankiwi/Qwen3.5-2B-AWQ-4bit](https://huggingface.co/cyankiwi/Qwen3.5-2B-AWQ-4bit), 4-bit weights, vision encoder not loaded | GPU (vLLM) |
 
@@ -168,6 +168,7 @@ Sampling: temperature 0 and a fixed seed. Up to 4 concurrent requests per stage 
 | `ocr-tesseract` | 44.3 % | 29.4 % | 1.1 s | 0 / 5 | works |
 | `ocr-tesseract_lines` | 37.3 % | 34.4 % | 5.3 s | 0 / 5 | works |
 | `ocr-greek_ocr` | 17.7 % | 14.8 % | 93 s (includes the first model download) | 0 / 5 | works |
+| `ocr-ppocr_el` | 24.9 % | 5.1 % | 0.56 s | 0 / 5 | works; the raw CER counts Latin look-alikes (A for Α), which folding removes |
 
 
 Every combination ran end to end with no crash. Counts are out of 5 GR-Synth dev receipts, so they show that the pipeline works, not which combination is better:
@@ -180,10 +181,23 @@ Every combination ran end to end with no crash. Counts are out of 5 GR-Synth dev
 | 4 | tesseract | 2B | 4 | 1 | 3 | 3 | 2 | 2 | 3.6 s | 4.55 GB |
 | 5 | tesseract_lines | 2B | 5 | 0 | 4 | 1 | 2 | 1 | 3.5 s | 4.71 GB |
 | 6 | greek_ocr | 2B | 5 | 0 | 4 | 4 | 4 | 0 | 3.3 s | 4.36 GB |
+| 7 | ppocr_el | 0.8B | 5 | 2 | 3 | 5 | 5 | 3 | 3.7 s | 4.82 GB |
+| 8 | ppocr_el | 2B | 5 | 0 | 4 | 5 | 4 | 1 | 3.6 s | 5.19 GB |
 
 The missing valid JSON in rows 1 and 4 is the same receipt: Tesseract on the whole page returned no text, so there was nothing to give the model.
 
-**Measured resources.** Peak container RAM was 4.4–5.3 GB, under the 6 GB limit. GPU memory in use was 6.5 GB for both models. That is not what the models need: vLLM claims the share of the card it is given (here 7.1 GB) up front and fills it with KV cache. Next to the embedding model in production, each server needs an explicit `--gpu-memory-utilization`; the serving step (P4) measures the smallest share that still serves three users.
+**Choosing the PP-OCRv5 detector.** On the same 5 receipts, with ONNX Runtime's memory pool set to grow only by what is requested and capped at 2 GB:
+
+| Detector | CER, folded | p50 | GPU memory (card total, ~0.4 GB of it the driver's own) |
+|---|---:|---:|---:|
+| server, default input size | 5.2 % | 0.64 s | 2.59 GB |
+| server, longest side 1,600 px | 5.3 % | 0.59 s | 2.62 GB |
+| mobile, default input size | 6.6 % | 0.45 s | 1.12 GB |
+| **mobile, longest side 1,600 px** | **5.1 %** | **0.40 s** | **1.13 GB** |
+
+The mobile detector at 1,600 px reads as well as the server one on about a third of the GPU memory, so it is the setting of `ppocr_el`. With ONNX Runtime's default pool (growth in powers of two, exhaustive convolution search) the server detector had taken 2.6 GB, and its session kept that memory into the next stage, which then started its vLLM server with 2 GB less. The runner now drops each stage's engines when the stage ends. A 1 GB cap was too small for the server detector on tall receipts (one tensor needs 330 MB); the stage crashed, was reported as such, and its dependent stage was skipped.
+
+**Measured resources.** Peak container RAM was 4.4–5.3 GB, under the 6 GB limit (one 0.8B run touched 6.0 GB; the cgroup peak includes page cache that the kernel reclaims, and the stage did not fail). GPU memory in use was 6.5 GB for both models. That is not what the models need: vLLM claims the share of the card it is given (here 7.1 GB) up front and fills it with KV cache. Next to the embedding model in production, each server needs an explicit `--gpu-memory-utilization`; the serving step (P4) measures the smallest share that still serves three users.
 
 **First observation from the predictions.** On `grs-dev-0000-s0` greek_ocr read «ΠΛΗΡΩΤΕΟ 42,35» correctly, yet Qwen3.5-2B returned a total of 29.58. It had read the quantity line «2 X 7,32» and the line total «14,64» as quantity and unit price, then added up its own items, although the prompt says never to compute a value that is not printed. It also cut the ΜΑΡΚ to its last digits. The OCR was right, and the text model misread the receipt's two-line item layout. The full run will show how often this happens and whether one model size handles it better.
 
@@ -216,3 +230,4 @@ Setup (NVIDIA driver R595, Container Toolkit, the OCR dependencies) is in [`docs
 | 2026-12-22 | First GPU stage: the Qwen3.5-0.8B server started in 739 s (including the first download of the weights). Tesseract found no text on 1 of 5 receipts; the runner treated that wrong answer as a crash and failed the stage. Fixed: only crashes make a run unfinished, wrong answers are scored. The stage is rerun after the smoke test. |
 | 2026-12-22 | Smoke test complete: all 6 combinations run end to end. Peak RAM 4.4–5.3 GB. A first look at the predictions shows the small text models misreading two-line item layouts and computing totals. |
 | 2026-12-23 | Added `ppocr_el`, PP-OCRv5 with the official Greek recogniser on the GPU: 4 OCR engines × 2 text models = 8 combinations, 12 stages. EasyOCR, docTR, Surya and PP-OCRv6 checked and left out (no Greek, or licence). A first CPU read of a dev receipt gave every line, the full ΜΑΡΚ and the VAT table; 14 s per receipt on the CPU, GPU speed to be measured. |
+| 2026-12-23 | Smoke test of the PP-OCRv5 stages: all 12 stages pass. Detector setting chosen by measurement (mobile, 1,600 px: same accuracy as server, 0.7 GB instead of 2.2 GB). Fixed: engines are dropped at the end of a stage, so a GPU OCR session no longer holds memory into the next stage. |

@@ -1,15 +1,19 @@
 """PP-OCRv5 with its official Greek recogniser, run by RapidOCR on ONNX Runtime (GPU or CPU).
 
 Two small models from PaddlePaddle, pinned to Hugging Face commits: a text detector that finds
-the text regions on the page, and the Greek recogniser (el_PP-OCRv5_mobile_rec, 7.8 MB) that
-reads each region. PP-OCRv6 has no Greek model, so v5 is the current one for Greek.
+the text regions on the page (the mobile one by default, see `PpOcrEngine.det`), and the Greek
+recogniser (el_PP-OCRv5_mobile_rec, 7.8 MB) that reads each region. PP-OCRv6 has no Greek model,
+so v5 is the current one for Greek.
 
 The detector returns regions, not lines: one receipt line such as «ΚΡΑΣΙ ΧΥΜΑ ... 14,64» comes
 back as two regions. `group_lines` joins regions that share a line, so the text model downstream
 gets one line per printed line, as from every other OCR engine.
 
-On the GPU it costs about half a gigabyte (CUDA context and the two models), so it fits next to
-the text model and the embedding model. The models are downloaded as real files to
+On the GPU, ONNX Runtime's defaults grow its memory pool in powers of two and benchmark every
+convolution algorithm with large workspaces: 2.6 GB in the first smoke test. The pool is therefore
+capped at 2 GB, grown only by what is requested, and algorithms are picked by heuristic; with the
+mobile detector at 1,600 px the engine uses about 0.7 GB, so it fits next to the text model and
+the embedding model. The models are downloaded as real files to
 ~/.cache/apodix/ppocr/<repo>/<revision> (APODIX_CACHE).
 """
 
@@ -24,10 +28,14 @@ from typing import Any
 import cv2
 import numpy as np
 
-PPOCR_DET = ("PaddlePaddle/PP-OCRv5_server_det_onnx", "dcf248c4dcc064c6d030db241255f9e8fbc6733a")
+PPOCR_DETECTORS = {  # text detectors: server is larger and more accurate, mobile far lighter on the GPU
+    "server": ("PaddlePaddle/PP-OCRv5_server_det_onnx", "dcf248c4dcc064c6d030db241255f9e8fbc6733a"),
+    "mobile": ("PaddlePaddle/PP-OCRv5_mobile_det_onnx", "e6f4fa85f00e168c862bc462aebca69eef9b3d3d"),
+}
 PPOCR_REC_EL = ("PaddlePaddle/el_PP-OCRv5_mobile_rec_onnx", "8152b89d2ee0e1d4c92decab75fe75e5e3d836b6")
 PPOCR_CACHE = Path(os.environ.get("APODIX_CACHE", Path.home() / ".cache" / "apodix")) / "ppocr"
 SAME_LINE = 0.5  # regions whose vertical centres differ by less than this share of their height share a line
+GPU_MEM_LIMIT = 2 << 30  # ONNX Runtime's CUDA arena, in bytes; 1 GB was too small for tall receipts (330 MB tensors)
 
 
 def group_lines(boxes: Any, texts: Any, scores: Any) -> list[tuple[str, float]]:
@@ -71,6 +79,10 @@ class PpOcrEngine:
 
     name: str = "ppocr_el"
     device: str = field(default_factory=lambda: os.environ.get("APODIX_PPOCR_DEVICE", "cuda"))
+    # Measured on 5 GR-Synth dev receipts (2026-12-23): mobile at 1,600 px reads as well as server (folded CER
+    # 5.1 % vs 5.2 %) on ~0.7 GB of GPU memory instead of ~2.2 GB, and faster (0.40 s vs 0.64 s per receipt).
+    det: str = "mobile"
+    max_side: int | None = 1600  # detector input, longest side in px (None: RapidOCR default, shortest ≥ 736)
     reader: Any = None
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
@@ -100,16 +112,20 @@ class PpOcrEngine:
                     if "CUDAExecutionProvider" not in ort.get_available_providers():
                         raise RuntimeError("ppocr_el on the GPU needs onnxruntime-gpu[cuda,cudnn]; "
                                            "set APODIX_PPOCR_DEVICE=cpu to run it on the CPU")
-                det = self._model_dir(*PPOCR_DET)
+                det = self._model_dir(*PPOCR_DETECTORS[self.det])
                 rec = self._model_dir(*PPOCR_REC_EL)
                 keys = write_keys(rec / "inference.yml", rec / "keys.txt")
-                self.reader = RapidOCR(params={
+                size = {"Det.limit_type": "max", "Det.limit_side_len": self.max_side} if self.max_side else {}
+                self.reader = RapidOCR(params={**size,
                     "Global.use_cls": False,  # receipts are photographed upright; the angle classifier is skipped
                     "Global.log_level": "warning",
                     "Det.model_path": str(det / "inference.onnx"),  # engine: ONNX Runtime, RapidOCR's default
                     "Rec.model_path": str(rec / "inference.onnx"),
                     "Rec.rec_keys_path": str(keys),
                     "EngineConfig.onnxruntime.use_cuda": self.device == "cuda",
+                    "EngineConfig.onnxruntime.cuda_ep_cfg.arena_extend_strategy": "kSameAsRequested",
+                    "EngineConfig.onnxruntime.cuda_ep_cfg.cudnn_conv_algo_search": "HEURISTIC",
+                    "EngineConfig.onnxruntime.cuda_ep_cfg.gpu_mem_limit": GPU_MEM_LIMIT,
                 })
         return self.reader
 
@@ -128,6 +144,7 @@ class PpOcrEngine:
         return "\n".join(text for text, _ in self.read_lines(image))
 
     def describe(self) -> dict[str, Any]:
-        return {"name": self.name, "det": {"repo": PPOCR_DET[0], "revision": PPOCR_DET[1]},
+        det_repo, det_rev = PPOCR_DETECTORS[self.det]
+        return {"name": self.name, "det": {"repo": det_repo, "revision": det_rev, "max_side": self.max_side},
                 "rec": {"repo": PPOCR_REC_EL[0], "revision": PPOCR_REC_EL[1]}, "runtime": "rapidocr+onnxruntime",
-                "device": self.device, "line_grouping": SAME_LINE}
+                "device": self.device, "line_grouping": SAME_LINE, "gpu_mem_limit": GPU_MEM_LIMIT}
