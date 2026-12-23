@@ -12,6 +12,7 @@ without freezing it. Everything below runs outside any sandbox, as the normal de
 | Monitors on the motherboard outputs (iGPU) | the desktop then uses no NVIDIA memory, and the large profiles fit | `nvidia-smi` lists no `Xorg` / `gnome-shell` process |
 | `pip install -r requirements-ocr.txt --extra-index-url https://download.pytorch.org/whl/cpu` | the CPU Greek line recogniser (`greek_ocr`) | `python -c "import greekocr"` |
 | `pip uninstall -y onnxruntime` then `pip install "onnxruntime-gpu[cuda,cudnn]==1.32.0" rapidocr==3.10.1` | the GPU OCR engine `ppocr_el` (PP-OCRv5 Greek); CUDA 13 and cuDNN come as pip packages inside the venv | `python -c "import onnxruntime as o; print(o.get_available_providers())"` lists `CUDAExecutionProvider` |
+| `pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cu132` | `greek_ocr` on the GPU (stage `ocr-greek_ocr_gpu`); replaces the CPU build, CUDA 13.2 libraries go into the venv | `python -c "import torch; print(torch.cuda.is_available())"` prints `True` |
 | Datasets: `scripts/fetch_data.py` and `scripts/generate_gr_synth.py` | inputs | `data/processed/*`, `data/synthetic/*` exist |
 
 ## 2. Safety built into the scripts
@@ -32,6 +33,7 @@ python evals/run_matrix.py --experiment EXP-001 --dry-run   # the plan
 python evals/run_matrix.py --experiment EXP-001 --smoke     # 5 receipts per stage: checks every server and
                                                             # strategy (mostly first-time model downloads)
 python evals/run_matrix.py --experiment EXP-001             # everything, unattended; rerun to resume
+python evals/summarize_experiment.py EXP-001                # the results tables, from the reports
 ```
 
 One server by hand, for a quick look:
@@ -40,6 +42,13 @@ One server by hand, for a quick look:
 scripts/serve.sh start qwen35-4b
 python evals/run_eval.py --strategy vlm --dataset gr_synth_dev --limit 10 --workers 4 --param model=qwen35-4b
 scripts/serve.sh stop
+```
+
+A full run takes hours. Start it in a terminal of its own (not inside the editor, whose closing would
+stop it) and keep a log:
+
+```bash
+.venv/bin/python evals/run_matrix.py --experiment EXP-001 2>&1 | tee /tmp/apodix-EXP-001.log
 ```
 
 ## 4. Check the live system first

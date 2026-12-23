@@ -192,3 +192,38 @@ def test_p1_on_cached_transcripts(tmp_path, good_receipt_json):
 @pytest.fixture
 def good_receipt_json():
     return json.dumps({"merchant_name": "ΣΚΛΑΒΕΝΙΤΗΣ", "total": 11.2, "items": [], "vat_breakdown": []})
+
+
+def test_the_latency_probe_takes_the_same_receipts_from_every_degradation_level(monkeypatch):
+    from types import SimpleNamespace
+
+    import evals.datasets.common as common
+
+    fake = [SimpleNamespace(id=f"r{n:02d}-s{lvl}", meta={"severity": lvl}) for n in range(20) for lvl in range(4)]
+    monkeypatch.setattr(common, "load", lambda name: list(reversed(fake)))
+    ids = run_matrix.latency_ids("gr_synth_test", per_severity=3)
+    assert ids == [f"r{n:02d}-s{lvl}" for lvl in range(4) for n in range(3)]
+    assert run_matrix.probe_id("EXP-001", "ocr-x", smoke=False) == "EXP-001-ocr-x-latency"
+
+
+def test_end_to_end_adds_the_ocr_time_to_the_model_time_per_receipt(tmp_path, monkeypatch):
+    monkeypatch.setattr(run_matrix, "REPORTS_ROOT", tmp_path)
+    for rid, lat in (("E-ocr-a-latency", {"x": 0.5, "y": 1.5}), ("E-p1-a-latency", {"x": 2.0, "y": 3.0})):
+        (tmp_path / rid / "raw").mkdir(parents=True)
+        (tmp_path / rid / "raw" / "predictions.jsonl").write_text(
+            "\n".join(json.dumps({"sample_id": k, "latency_s": v}) for k, v in lat.items()), encoding="utf-8")
+    stage = {"params": {"ocr": "cached", "ocr_settings": {"runs": "@ocr-a"}}}
+    e2e = run_matrix.end_to_end(stage, "E", "E-p1-a-latency", smoke=False)
+    assert e2e["ocr_stage"] == "ocr-a" and e2e["end_to_end_s"]["n"] == 2
+    assert e2e["end_to_end_s"]["mean"] == pytest.approx(3.5)  # (0.5 + 2.0 + 1.5 + 3.0) / 2
+    assert run_matrix.end_to_end({"strategy": "vlm"}, "E", "E-p1-a-latency", smoke=False) is None
+
+
+def test_results_tables_are_generated_even_before_any_report_exists(tmp_path):
+    from evals import summarize_experiment as summ
+
+    x = summ.Experiment("EXP-001", smoke=False, root=tmp_path)
+    text = "\n".join([summ.ocr_table(x), summ.speed_table(x)])
+    assert "`ocr-ppocr_el_cpu` | CPU | – |" in text and "`p1-ppocr_el-qwen35-2b` | `ocr-ppocr_el` | – |" in text
+    assert summ.pct({"value": 0.47, "low": 0.388, "high": 0.555, "n": 400}) == "47.0 [38.8, 55.5]"
+    assert summ.sec({"n": 40, "p50": 1.234, "p50_ci": [1.1, 1.4]}) == "1.23 [1.10, 1.40]"

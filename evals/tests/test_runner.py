@@ -149,3 +149,42 @@ def test_runner_reports_confidence_for_extractions(data_root, tmp_path):
     assert "## Confidence" in (tmp_path / "cal" / "summary.md").read_text("utf-8")
     row = json.loads((tmp_path / "cal" / "raw" / "predictions.jsonl").read_text("utf-8").splitlines()[0])
     assert set(row["confidence"]) == {"merchant_name", "merchant_vat_id", "issue_date", "total"}
+
+
+class CountingStrategy:
+    """Counts calls, so warm-up calls can be told from measured ones."""
+
+    name = "counting"
+    calls = 0
+
+    def extract(self, image: bytes) -> ExtractionResult:
+        CountingStrategy.calls += 1
+        return ExtractionResult(ReceiptExtraction(total=1.0))
+
+    def describe(self):
+        return {"name": self.name}
+
+
+def test_warm_up_calls_are_made_but_not_measured_and_ids_fix_the_subset(data_root, monkeypatch):
+    monkeypatch.setitem(STRATEGIES, "counting", CountingStrategy)
+    CountingStrategy.calls = 0
+    all_ids = [s.id for s in runner.load("gr_synth_dev", data_root=data_root)]
+    pick = [all_ids[5], all_ids[2]]
+    r = runner.run(runner.make_predictor("counting", "receipt_kie"), "gr_synth_dev", data_root=data_root,
+                   reports_root=None, resamples=50, ids=pick, warmup=2)
+    assert [p.sample_id for p in r.predictions] == pick  # the given receipts, in the given order
+    assert CountingStrategy.calls == 2 + 2  # two warm-up calls, two measured
+    assert r.summary["latency_s"]["concurrency"] == 1 and r.summary["latency_s"]["warmup"] == 2
+
+
+def test_latency_stats_report_percentiles_with_intervals():
+    stats = runner.latency_stats([1.0] * 40 + [2.0] * 55 + [10.0] * 5)
+    assert stats["n"] == 100 and stats["p50"] == 2.0 and stats["p95"] >= 2.0
+    lo, hi = stats["p50_ci"]
+    assert lo <= stats["p50"] <= hi
+    assert runner.latency_stats([]) == {"n": 0}
+
+
+def test_hardware_fingerprint_never_raises():
+    hw = runner.hardware()
+    assert set(hw) == {"cpu", "cpu_count", "ram_gb", "gpu"}

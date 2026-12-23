@@ -68,6 +68,7 @@ class GreekOcrEngine:
     model_dir: Path | None = field(default_factory=lambda: _env_path("APODIX_GREEK_OCR_DIR"))
     torch_threads: int = 2
     batch_size: int = 32
+    device: str = field(default_factory=lambda: os.environ.get("APODIX_GREEK_OCR_DEVICE", "cpu"))  # or "cuda"
     recognizer: Any = None
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
@@ -80,8 +81,11 @@ class GreekOcrEngine:
                 except ImportError as exc:
                     raise RuntimeError("greek_ocr needs the optional OCR dependencies: "
                                        "pip install -r requirements-ocr.txt") from exc
+                if self.device == "cuda" and not torch.cuda.is_available():
+                    raise RuntimeError("greek_ocr on the GPU needs the CUDA build of torch: pip install torch==2.16.0 "
+                                       "--index-url https://download.pytorch.org/whl/cu132")
                 torch.set_num_threads(self.torch_threads)
-                self.recognizer = Recognizer(str(self._release_dir()), device="cpu")
+                self.recognizer = Recognizer(str(self._release_dir()), device=self.device)
         return self.recognizer
 
     def _release_dir(self) -> Path:
@@ -112,7 +116,7 @@ class GreekOcrEngine:
             toolkit = None
         return {"name": self.name, "model": f"{GREEK_OCR_REPO}/{self.size}", "revision": GREEK_OCR_REVISION,
                 "toolkit": toolkit, "toolkit_commit": GREEK_OCR_TOOLKIT_COMMIT, "segmenter": SEGMENTER,
-                "line_height": LINE_HEIGHT, "device": "cpu", "torch_threads": self.torch_threads}
+                "line_height": LINE_HEIGHT, "device": self.device, "torch_threads": self.torch_threads}
 
 
 def _env_path(var: str) -> Path | None:

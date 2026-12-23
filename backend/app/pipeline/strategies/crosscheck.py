@@ -13,6 +13,7 @@ precision and coverage of auto-approval (evals/metrics.py, calibration).
 
 from __future__ import annotations
 
+import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -44,12 +45,17 @@ class CrossCheckStrategy:
         self.name = f"crosscheck[{self.primary.name}+{self.ocr.name}{'+2pass' if self.second else ''}]"
 
     def extract(self, image: bytes) -> ExtractionResult:
+        def timed_ocr() -> tuple[str, float]:
+            t0 = time.perf_counter()
+            return self.ocr.read(image), time.perf_counter() - t0
+
         with ThreadPoolExecutor(max_workers=3) as pool:
-            ocr_job = pool.submit(self.ocr.read, image)
+            ocr_job = pool.submit(timed_ocr)  # runs on the CPU while the model works on the GPU
             second_job = pool.submit(self.second.extract, image) if self.second else None
             result = self.primary.extract(image)
             try:
-                evidence = ocr_job.result()
+                evidence, ocr_s = ocr_job.result()
+                result.usage["ocr_s"] = round(ocr_s, 4)
             except Exception as exc:  # no evidence lowers confidence; it must not lose the extraction
                 evidence = None
                 result.usage["evidence_error"] = f"{type(exc).__name__}: {exc}"[:300]
