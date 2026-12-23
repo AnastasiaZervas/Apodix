@@ -48,19 +48,38 @@ Output keys and types:
 
 # extract-v2 (EXP-001b) changes rules 3 and 9, after the EXP-001 errors: Qwen3.5-0.8B wrote "13-09-2026"
 # with month 13, and Qwen3.5-2B wrote as the total the net + VAT of one VAT row instead of the printed amount.
-_V2_RULES = {
-    "3. issue_date is YYYY-MM-DD (receipts print DD/MM/YYYY or DD-MM-YY). issue_time is HH:MM, 24-hour clock.":
-        "3. issue_date is YYYY-MM-DD. Greek receipts print the day first: 13-09-2026 and 13/09/26 are both "
-        "13 September 2026, written 2026-09-13. A month is never above 12. issue_time is HH:MM, 24-hour clock.",
-    "9. total is the amount payable (ΣΥΝΟΛΟ, ΠΛΗΡΩΤΕΟ), not the cash handed over (ΜΕΤΡΗΤΑ) or the change (ΡΕΣΤΑ).":
-        "9. total is the amount payable as printed after ΣΥΝΟΛΟ or ΠΛΗΡΩΤΕΟ (often repeated on the card or cash "
-        "line). Copy that number. Never compute it, and never take it from the VAT analysis: its ΣΥΝΟΛΟ column "
-        "is per VAT rate. Not the cash handed over (ΜΕΤΡΗΤΑ) or the change (ΡΕΣΤΑ).",
+# EXP-001b found that the 2B model copied the worked example of rule 3 into unrelated receipts (2026-09-13).
+# extract-v3 (EXP-001c) keeps v1's wording except rule 3, stated without any example date.
+_V1_RULE_3 = "3. issue_date is YYYY-MM-DD (receipts print DD/MM/YYYY or DD-MM-YY). issue_time is HH:MM, 24-hour clock."
+_V1_RULE_9 = ("9. total is the amount payable (ΣΥΝΟΛΟ, ΠΛΗΡΩΤΕΟ), not the cash handed over (ΜΕΤΡΗΤΑ) "
+              "or the change (ΡΕΣΤΑ).")
+_RULE_CHANGES = {
+    "extract-v2": {
+        _V1_RULE_3: "3. issue_date is YYYY-MM-DD. Greek receipts print the day first: 13-09-2026 and 13/09/26 are "
+                    "both 13 September 2026, written 2026-09-13. A month is never above 12. issue_time is HH:MM, "
+                    "24-hour clock.",
+        _V1_RULE_9: "9. total is the amount payable as printed after ΣΥΝΟΛΟ or ΠΛΗΡΩΤΕΟ (often repeated on the card "
+                    "or cash line). Copy that number. Never compute it, and never take it from the VAT analysis: its "
+                    "ΣΥΝΟΛΟ column is per VAT rate. Not the cash handed over (ΜΕΤΡΗΤΑ) or the change (ΡΕΣΤΑ).",
+    },
+    "extract-v3": {
+        _V1_RULE_3: "3. issue_date is YYYY-MM-DD. Greek receipts print the day first, then the month, then the year "
+                    "(DD/MM/YYYY or DD-MM-YY): write them back as year, month, day. The month is never above twelve. "
+                    "issue_time is HH:MM, 24-hour clock.",
+    },
 }
-SYSTEM_PROMPT_V2 = SYSTEM_PROMPT
-for _old, _new in _V2_RULES.items():
-    assert _old in SYSTEM_PROMPT_V2, _old  # the v2 rules replace v1 rules word for word
-    SYSTEM_PROMPT_V2 = SYSTEM_PROMPT_V2.replace(_old, _new)
+
+
+def _rewrite(changes: dict[str, str]) -> str:
+    text = SYSTEM_PROMPT
+    for old, new in changes.items():
+        assert old in text, old  # a version replaces v1 rules word for word
+        text = text.replace(old, new)
+    return text
+
+
+SYSTEM_PROMPT_V2 = _rewrite(_RULE_CHANGES["extract-v2"])
+SYSTEM_PROMPT_V3 = _rewrite(_RULE_CHANGES["extract-v3"])
 
 # The order the model writes the fields in. A model writes one token at a time, so a field it writes late
 # is conditioned on everything written before it: in schema order, total came right after net_total and
@@ -76,6 +95,7 @@ PROMPTS = {
     "extract-v1": (SYSTEM_PROMPT, "schema"),
     "extract-v1-order": (SYSTEM_PROMPT, "totals-first"),  # v1 wording, v2 order: the effect of the order alone
     "extract-v2": (SYSTEM_PROMPT_V2, "totals-first"),
+    "extract-v3": (SYSTEM_PROMPT_V3, "totals-first"),  # v1 wording and rule 3 without an example date
 }
 
 IMAGE_INSTRUCTION = "Extract the receipt in this image."

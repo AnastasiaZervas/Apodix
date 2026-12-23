@@ -1,0 +1,44 @@
+# EXP-001c: settles EXP-001b's tie. The control is EXP-001b's most accurate stage (field order, v1 wording);
+# the candidate adds what EXP-001b suggested: salvage, and a date rule with no example date to copy.
+#
+#   python evals/run_matrix.py --experiment EXP-001c --dry-run
+#   python evals/run_matrix.py --experiment EXP-001c --smoke
+#   python evals/run_matrix.py --experiment EXP-001c
+#   python evals/compare_runs.py EXP-001c-p1-2b-order-gr_synth_test EXP-001c-p1-2b-v3-salvage-gr_synth_test
+#
+# Both stages run here, on the same transcripts and server settings, and are compared receipt by receipt.
+# Each has its own security stage. Decision rule: docs/experiments/EXP-001c-settling-the-prompt.md,
+# written before any result. The last prompt iteration of P1 before EXP-002.
+
+experiment: EXP-001c
+datasets: [gr_synth_dev, gr_synth_test, sroie, cord]
+workers: 4
+
+stages:
+  - id: ocr-ppocr_el
+    strategy: ppocr_el
+    runs_on: GPU
+    workers: 2
+
+  - id: p1-2b-order                  # control: EXP-001b's p1-2b-order, unchanged
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-ppocr_el"}, prompt: extract-v1-order}
+  - id: p1-2b-v3-salvage             # candidate: the same, rule 3 without an example date, and salvage
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-ppocr_el"}, prompt: extract-v3, salvage: true}
+
+  # Report: python evals/injection_report.py EXP-001c-sec-injection-2b-order-gr_synth_test ...
+  - id: sec-injection-2b-order
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    datasets: [gr_synth_test]
+    latency_probe: false
+    params: {ocr: injected, ocr_settings: {runs: "@ocr-ppocr_el"}, prompt: extract-v1-order}
+  - id: sec-injection-2b-v3-salvage
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    datasets: [gr_synth_test]
+    latency_probe: false
+    params: {ocr: injected, ocr_settings: {runs: "@ocr-ppocr_el"}, prompt: extract-v3, salvage: true}
