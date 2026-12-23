@@ -62,6 +62,10 @@ def normalize_vat_id(raw: str | None) -> str | None:
 
 
 _CARD_RE = re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)")
+# The myDATA registration number (ΜΑΡΚ) is 15 digits, as long as a card number. It is printed after its
+# label, which OCR reads in Greek or Latin letters ("ΜΑΡΚ", "MAPK", "M.A.P.K."): a number right after it
+# is the ΜΑΡΚ and stays. Every other long number is still masked, a misread card number included.
+_MARK_LABEL_RE = re.compile(r"[ΜM]\.?\s?[ΑA]\.?\s?[ΡPR]\.?\s?[ΚK]\.?\s*[:.]?\s*$", re.IGNORECASE)
 
 
 def mask_card_numbers(text: str) -> str:
@@ -69,9 +73,14 @@ def mask_card_numbers(text: str) -> str:
 
     Receipts sometimes print the full or partially masked card number; raw OCR text is
     stored for audit, so PANs are masked before anything is persisted or logged.
+    The number after a ΜΑΡΚ label is not a card number and is kept (EXP-001: masking it
+    left the models only its last four digits).
     """
 
     def _mask(m: re.Match[str]) -> str:
+        line_start = m.string.rfind("\n", 0, m.start()) + 1
+        if _MARK_LABEL_RE.search(m.string[line_start:m.start()]):
+            return m.group(0)
         digits = re.sub(r"\D", "", m.group(0))
         return "*" * (len(digits) - 4) + digits[-4:]
 

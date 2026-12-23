@@ -7,10 +7,10 @@ import pytest
 hypothesis = pytest.importorskip("hypothesis")
 from app.llm.parse import parse_extraction  # noqa: E402
 from app.llm.prompts import ocr_messages  # noqa: E402
-from app.pipeline.normalize import mask_card_numbers, parse_amount  # noqa: E402
+from app.pipeline.normalize import _MARK_LABEL_RE, mask_card_numbers, parse_amount  # noqa: E402
 from app.pipeline.ocr.ppocr import group_lines  # noqa: E402
 from app.pipeline.validate import is_valid_afm  # noqa: E402
-from hypothesis import given, settings  # noqa: E402
+from hypothesis import assume, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 cents = st.integers(min_value=0, max_value=10**8)
@@ -54,7 +54,8 @@ words = st.text(alphabet="ΚΑΡΤΑVISA*:#ΤΕΡΜ ", max_size=30)
 
 @given(st.text(max_size=40), pans, st.text(max_size=40))
 def test_card_numbers_never_survive_masking(before, pan, after):
-    """Whatever surrounds it, the full card number is gone."""
+    """Whatever surrounds it, the full card number is gone, unless it sits right after a ΜΑΡΚ label."""
+    assume(not _MARK_LABEL_RE.search(before.rsplit("\n", 1)[-1] + " "))
     out = mask_card_numbers(f"{before} {pan} {after}")
     assert pan not in out.replace(" ", "").replace("-", "")
 
@@ -93,3 +94,14 @@ def test_line_grouping_keeps_every_text_and_reads_top_to_bottom(items):
     out = " ".join(t for t, _ in lines).split()
     assert sorted(out) == sorted(t for *_, t in items)
     assert len(lines) <= len(items)
+
+
+marks = st.lists(st.integers(0, 9), min_size=15, max_size=15).map(lambda d: "".join(map(str, d)))
+mark_labels = st.sampled_from(["ΜΑΡΚ", "ΜΑΡΚ:", "MAPK:", "M.A.P.K.:", "Μ.Α.Ρ.Κ.", "mark:", "ΑΡ. ΜΑΡΚ:"])
+
+
+@given(mark_labels, marks, pans)
+def test_a_labelled_mark_stays_and_a_card_on_the_next_line_is_still_masked(label, mark, pan):
+    """EXP-001: the 15-digit ΜΑΡΚ was masked as a card number, so no model ever saw it whole."""
+    out = mask_card_numbers(f"{label} {mark}\nVISA {pan}")
+    assert mark in out and pan not in out
