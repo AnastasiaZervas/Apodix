@@ -53,7 +53,7 @@ export function ListScreen({ connection, onOpen, onCamera, onGallery, onSettings
         data={items}
         keyExtractor={(r) => r.id}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} />}
-        ListEmptyComponent={!loading ? <Text style={styles.empty}>Καμία απόδειξη ακόμα.</Text> : null}
+        ListEmptyComponent={!loading ? <Text style={styles.empty}>Καμία απόδειξη ακόμα.</Text> : undefined}
         renderItem={({ item }) => (
           <Pressable style={[ui.card, styles.item]} onPress={() => onOpen(item.id)}>
             <View style={styles.grow}>

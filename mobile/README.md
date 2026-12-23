@@ -42,6 +42,21 @@ cd android && ./gradlew assembleRelease
 # -> android/app/build/outputs/apk/release/app-release.apk
 ```
 
+Checks without a phone: `npm run typecheck` (TypeScript, strict).
+
+## Dependencies
+
+Expo SDK 58 (React Native 0.88, React 19.3), scaffolded with `create-expo-app --template
+blank-typescript`; every native module added with `npx expo install` so its version matches the SDK.
+`react-native-safe-area-context` replaces React Native's own `SafeAreaView`, which is deprecated and
+does nothing on Android.
+
+`npm audit` reports advisories in two packages, `plist` and `minimatch`. Both come in through Expo's
+own build tooling (`@expo/config-plugins` → `xcode` → `plist`, which parses iOS property lists, and
+`@expo/fingerprint` → `minimatch`) and run only on the build machine, on our own project files; neither
+is part of the app on the phone. Forcing them to new major versions under Expo would risk the build,
+so they stay until an Expo release updates them.
+
 ## Screens
 
 | Screen | What it does |

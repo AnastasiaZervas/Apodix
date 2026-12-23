@@ -2,7 +2,8 @@
 import * as ImagePicker from "expo-image-picker";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, SafeAreaView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Text, View } from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import { api, type Connection, type Receipt } from "./src/api";
 import { loadConnection, saveConnection } from "./src/connection";
@@ -76,15 +77,17 @@ export default function App() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <StatusBar style="dark" />
-      {body}
-      {reading && (
-        <View style={[ui.card, { position: "absolute", left: 24, right: 24, bottom: 48, alignItems: "center", gap: 8 }]}>
-          <ActivityIndicator color={colors.accent} />
-          <Text style={{ color: colors.ink }}>Διαβάζεται η απόδειξη…</Text>
-        </View>
-      )}
-    </SafeAreaView>
+    <SafeAreaProvider>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+        <StatusBar style="dark" />
+        {body}
+        {reading && (
+          <View style={[ui.card, { position: "absolute", left: 24, right: 24, bottom: 48, alignItems: "center", gap: 8 }]}>
+            <ActivityIndicator color={colors.accent} />
+            <Text style={{ color: colors.ink }}>Διαβάζεται η απόδειξη…</Text>
+          </View>
+        )}
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
