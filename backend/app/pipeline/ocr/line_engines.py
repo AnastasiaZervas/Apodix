@@ -10,6 +10,8 @@ Both share the segmenter, so a difference between them is a difference in recogn
 
 from __future__ import annotations
 
+import ctypes
+import ctypes.util
 import importlib.metadata
 import os
 import threading
@@ -34,9 +36,24 @@ LINE_HEIGHT = 48  # the recogniser's input height
 # 32 strips of ~2,000 px peaked at 6.5 GB for one receipt, and three workers together were killed for
 # running out of memory (EXP-001, 2026-12-23). Batches are now capped by padded width instead of count.
 MAX_BATCH_WIDTH = 8192
-# No printed receipt line is this wide at 48 px high (the widest measured: 4,939 px). Wider "lines" are
-# background texture of a photo; one of 13,307 px took the recogniser past 6 GB (CORD, 2026-12-23).
-MAX_STRIP_WIDTH = 8192
+# No printed receipt line is this wide at 48 px high. Measured over all 16,851 lines of GR-Synth, SROIE
+# and CORD (2026-12-23): the widest real one is 5,142 px (SROIE); every line over 6,000 px is in one CORD
+# photo whose background the segmenter takes for 294 "lines". Such strips took the recogniser past 6 GB.
+# Shrinking the photo does not help: a strip's width at 48 px high depends on its shape, not resolution.
+MAX_STRIP_WIDTH = 6000
+
+def _libc_trim() -> Any:
+    """glibc's malloc_trim, or None elsewhere. The recogniser allocates and frees buffers of a different
+    size for every batch; glibc keeps the freed pieces, and a run grew ~20 MB a receipt. Handing them
+    back after each image keeps it flat (same text, same speed: measured on 16 SROIE receipts)."""
+    name = ctypes.util.find_library("c")
+    try:
+        return ctypes.CDLL(name).malloc_trim if name else None
+    except (OSError, AttributeError):
+        return None
+
+
+_MALLOC_TRIM = _libc_trim()
 GREEK_OCR_CACHE = Path(os.environ.get("APODIX_CACHE", Path.home() / ".cache" / "apodix")) / "greek-ocr"
 
 
@@ -106,6 +123,10 @@ class GreekOcrEngine:
                     raise RuntimeError("greek_ocr on the GPU needs the CUDA build of torch: pip install torch==2.16.0 "
                                        "--index-url https://download.pytorch.org/whl/cu132")
                 torch.set_num_threads(self.torch_threads)
+                # oneDNN (torch's CPU kernels) keeps compiled kernels for every input shape it has seen,
+                # and every batch has its own width: memory grew ~300 MB a receipt on SROIE until the
+                # kernel killed the run. Plain CPU kernels read the same text, as fast, in flat memory.
+                torch.backends.mkldnn.enabled = False
                 self.recognizer = Recognizer(str(self._release_dir()), device=self.device)
         return self.recognizer
 
@@ -133,6 +154,8 @@ class GreekOcrEngine:
             batch = [keep[k] for k in kept]
             for i, res in zip(batch, recognizer.recognize([strips[i] for i in batch], bs=len(batch)), strict=True):
                 out[i] = res
+        if _MALLOC_TRIM is not None:
+            _MALLOC_TRIM(0)
         return out
 
     def read(self, image: bytes) -> str:
@@ -146,7 +169,8 @@ class GreekOcrEngine:
         return {"name": self.name, "model": f"{GREEK_OCR_REPO}/{self.size}", "revision": GREEK_OCR_REVISION,
                 "toolkit": toolkit, "toolkit_commit": GREEK_OCR_TOOLKIT_COMMIT, "segmenter": SEGMENTER,
                 "line_height": LINE_HEIGHT, "device": self.device, "torch_threads": self.torch_threads,
-                "max_batch_width": MAX_BATCH_WIDTH, "max_strip_width": MAX_STRIP_WIDTH, "max_pixels": MAX_PIXELS}
+                "max_batch_width": MAX_BATCH_WIDTH, "max_strip_width": MAX_STRIP_WIDTH, "max_pixels": MAX_PIXELS,
+                "onednn": False}
 
 
 def _env_path(var: str) -> Path | None:
