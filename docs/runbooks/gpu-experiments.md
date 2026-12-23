@@ -11,6 +11,7 @@ without freezing it. Everything below runs outside any sandbox, as the normal de
 | NVIDIA Container Toolkit, then `sudo systemctl restart docker` | lets Docker containers use the GPU | `docker run --rm --gpus all ubuntu nvidia-smi` |
 | Monitors on the motherboard outputs (iGPU) | the desktop then uses no NVIDIA memory, and the large profiles fit | `nvidia-smi` lists no `Xorg` / `gnome-shell` process |
 | `pip install -r requirements-ocr.txt --extra-index-url https://download.pytorch.org/whl/cpu` | the CPU Greek line recogniser (`greek_ocr`) | `python -c "import greekocr"` |
+| `pip uninstall -y onnxruntime` then `pip install "onnxruntime-gpu[cuda,cudnn]==1.32.0" rapidocr==3.10.1` | the GPU OCR engine `ppocr_el` (PP-OCRv5 Greek); CUDA 13 and cuDNN come as pip packages inside the venv | `python -c "import onnxruntime as o; print(o.get_available_providers())"` lists `CUDAExecutionProvider` |
 | Datasets: `scripts/fetch_data.py` and `scripts/generate_gr_synth.py` | inputs | `data/processed/*`, `data/synthetic/*` exist |
 
 ## 2. Safety built into the scripts

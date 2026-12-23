@@ -1,8 +1,8 @@
-# EXP-001: OCR on the CPU, then a text model (P1)
+# EXP-001: OCR, then a text model (P1)
 
 | | |
 |---|---|
-| **Status** | Smoke test passed (all 9 stages, no crash). Next: the full run. |
+| **Status** | Smoke test passed for the first 9 stages. PP-OCRv5 Greek added (3 stages): smoke test pending, then the full run of all 12. |
 | **Started** | 2026-12-22 |
 | **Configuration** | [`evals/experiments/EXP-001.yaml`](../../evals/experiments/EXP-001.yaml) |
 | **Runs** | `evals/reports/runs/EXP-001-*` |
@@ -13,19 +13,21 @@
 
 Measure pipeline P1 (OCR, then a text model) on the same data and metrics as EXP-000. The result answers two questions:
 
-1. **Which OCR engine?** Tesseract on the whole page (v1's setting), Tesseract line by line, or a small Greek line recogniser.
+1. **Which OCR engine?** Tesseract on the whole page (v1's setting), Tesseract line by line, a small Greek line recogniser on the CPU, or PP-OCRv5 with its Greek recogniser on the GPU.
 2. **Which text model size?** Qwen3.5 at 0.8B or 2B parameters.
 
 The best OCR engine from this experiment is also the OCR side of [EXP-003](EXP-003-vision-with-ocr-crosscheck.md).
 
 ## Constraint: what has to fit on the GPU
 
-In production, the extraction model and the embedding model used by the assistant's search run **at the same time on one 8 GB card** (RTX 3070 Ti, about 7.5 GB usable). Only candidates that fit next to the embedding model, with room left for three concurrent users, are tested. The OCR engines run on the CPU and use no GPU memory.
+In production, the extraction model and the embedding model used by the assistant's search run **at the same time on one 8 GB card** (RTX 3070 Ti, about 7.5 GB usable). Only candidates that fit next to the embedding model, with room left for three concurrent users, are tested. The embedding model is chosen later (phase B), so the budget uses the larger candidate. Three OCR engines run on the CPU and use no GPU memory; PP-OCRv5 runs on the GPU and adds about 0.6 GB.
 
 | Text model | Alone | + Qwen3-Embedding-0.6B (~2.1 GB) | + multilingual-e5-small (~1.2 GB) |
 |---|---:|---:|---:|
 | Qwen3.5-0.8B (bf16) | ~2.3 GB | ~4.4 GB, 3.1 GB free | ~3.5 GB, 4.0 GB free |
 | Qwen3.5-2B (AWQ 4-bit) | ~3.0 GB | ~5.1 GB, 2.4 GB free | ~4.2 GB, 3.3 GB free |
+| Qwen3.5-0.8B + PP-OCRv5 on the GPU | ~2.9 GB | ~5.0 GB, 2.5 GB free | ~4.1 GB, 3.4 GB free |
+| Qwen3.5-2B + PP-OCRv5 on the GPU | ~3.6 GB | ~5.7 GB, 1.8 GB free | ~4.8 GB, 2.7 GB free |
 
 Estimates from the model configurations: weights, plus about 1 GB of runtime per server, plus KV cache for 3 users × 6,144 tokens. Qwen3.5 keeps a KV cache in only one layer in four, so three users cost 0.2 GB. Every stage records the real figures in `serving.json`, and they will replace these estimates in the results.
 
@@ -35,6 +37,10 @@ Estimates from the model configurations: weights, plus about 1 GB of runtime per
 |---|---|
 | PaddleOCR-VL-1.8 (OCR on the GPU) | P1 with it needs three GPU models in production (OCR, text model, embedding). Three runtimes of about 1 GB each leave no room. |
 | Qwen3.5-4B text | About 7.4 GB next to the embedding model: no memory left for users. |
+| EasyOCR | No Greek: Greek is not in its supported language lists (checked in its `config.py`, 2026-12-23). |
+| docTR multilingual recogniser | No Greek (its languages are Western European). |
+| Surya OCR 2.5 | Greek not declared; model weights under OpenRAIL-M, free only below USD 5M revenue. |
+| PP-OCRv6 | Its multilingual models cover Latin-script languages only; Greek is still served by the PP-OCRv5 recogniser. |
 
 ## Candidates
 
@@ -43,10 +49,11 @@ Estimates from the model configurations: weights, plus about 1 GB of runtime per
 | OCR | `tesseract` | Tesseract 5, whole page, `--psm 3`: v1's setting | CPU |
 | OCR | `tesseract_lines` | Our segmenter cuts the receipt into lines; Tesseract reads each one (`--psm 7`) | CPU |
 | OCR | `greek_ocr` | Our segmenter + [fffoivos/greek-ocr](https://huggingface.co/fffoivos/greek-ocr) x2, a 60 MB line recogniser trained on Greek print | CPU |
+| OCR | `ppocr_el` | PP-OCRv5 server text detector + the official Greek recogniser [el_PP-OCRv5_mobile_rec](https://huggingface.co/PaddlePaddle/el_PP-OCRv5_mobile_rec_onnx) (ONNX, 88 + 8 MB, Apache-2.0), run by [RapidOCR](https://github.com/RapidAI/RapidOCR) on ONNX Runtime. Detected regions are joined into printed lines. | GPU |
 | Text model | `qwen35-08b-text` | [Qwen/Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B), official bf16, vision encoder not loaded | GPU (vLLM) |
 | Text model | `qwen35-2b-text` | [cyankiwi/Qwen3.5-2B-AWQ-4bit](https://huggingface.co/cyankiwi/Qwen3.5-2B-AWQ-4bit), 4-bit weights, vision encoder not loaded | GPU (vLLM) |
 
-Every model is pinned to a Hugging Face commit in [`docker/vllm/profiles.yaml`](../../docker/vllm/profiles.yaml), so a rerun serves the same weights.
+Every model is pinned to a Hugging Face commit, the text models in [`docker/vllm/profiles.yaml`](../../docker/vllm/profiles.yaml) and the OCR models in their engines, so a rerun uses the same weights. ONNX Runtime's usage telemetry is switched off (`ORT_DISABLE_TELEMETRY`): during development it tried to reach a Microsoft endpoint, which the sandbox blocked.
 
 ## Architecture
 
@@ -58,6 +65,7 @@ flowchart LR
         subgraph cpu["CPU"]
             ocr["OCR engines<br/>tesseract · tesseract_lines · greek_ocr"]
         end
+        ppocr["ppocr_el<br/>ONNX Runtime on the GPU, in this process"]
         serve["serve.py<br/>GPU and RAM checks"]
         reports[("Reports<br/>metrics.json · summary.md<br/>predictions.jsonl · serving.json")]
         hf[("Model cache<br/>~/.cache/huggingface")]
@@ -68,6 +76,8 @@ flowchart LR
     data -->|receipts| runner
     runner -->|image| ocr
     ocr -->|transcript| runner
+    runner -->|image| ppocr
+    ppocr -->|transcript| runner
     runner -->|start / stop| serve
     serve -->|docker run, RAM limit, no swap| gpu
     hf -.->|mounted read-only weights| llm
@@ -114,12 +124,15 @@ flowchart TB
 | 1 | `ocr-tesseract` | tesseract | – | CER, transcripts |
 | 2 | `ocr-tesseract_lines` | tesseract_lines | – | CER, transcripts |
 | 3 | `ocr-greek_ocr` | greek_ocr | – | CER, transcripts |
-| 4 | `p1-tesseract-qwen35-08b` | tesseract | Qwen3.5-0.8B | extraction |
-| 5 | `p1-tesseract_lines-qwen35-08b` | tesseract_lines | Qwen3.5-0.8B | extraction |
-| 6 | `p1-greek_ocr-qwen35-08b` | greek_ocr | Qwen3.5-0.8B | extraction |
-| 7 | `p1-tesseract-qwen35-2b` | tesseract | Qwen3.5-2B | extraction |
-| 8 | `p1-tesseract_lines-qwen35-2b` | tesseract_lines | Qwen3.5-2B | extraction |
-| 9 | `p1-greek_ocr-qwen35-2b` | greek_ocr | Qwen3.5-2B | extraction |
+| 4 | `ocr-ppocr_el` | ppocr_el (GPU) | – | CER, transcripts, GPU use |
+| 5 | `p1-tesseract-qwen35-08b` | tesseract | Qwen3.5-0.8B | extraction |
+| 6 | `p1-tesseract_lines-qwen35-08b` | tesseract_lines | Qwen3.5-0.8B | extraction |
+| 7 | `p1-greek_ocr-qwen35-08b` | greek_ocr | Qwen3.5-0.8B | extraction |
+| 8 | `p1-ppocr_el-qwen35-08b` | ppocr_el | Qwen3.5-0.8B | extraction |
+| 9 | `p1-tesseract-qwen35-2b` | tesseract | Qwen3.5-2B | extraction |
+| 10 | `p1-tesseract_lines-qwen35-2b` | tesseract_lines | Qwen3.5-2B | extraction |
+| 11 | `p1-greek_ocr-qwen35-2b` | greek_ocr | Qwen3.5-2B | extraction |
+| 12 | `p1-ppocr_el-qwen35-2b` | ppocr_el | Qwen3.5-2B | extraction |
 
 1. **Smoke test:** 5 GR-Synth dev receipts per stage. It checks that every OCR engine, server and parser works end to end. Its numbers are not results.
 2. **Full run:** every stage on all four datasets.
@@ -131,7 +144,7 @@ flowchart TB
 | SROIE 2019 test | 347 | merchant, date, total |
 | CORD v2 test | 100 | total, tax, items |
 
-Sampling: temperature 0 and a fixed seed. Up to 4 concurrent requests per stage (vLLM batches them); `greek_ocr` uses 3 CPU workers with 2 threads each.
+Sampling: temperature 0 and a fixed seed. Up to 4 concurrent requests per stage (vLLM batches them); `greek_ocr` uses 3 CPU workers with 2 threads each; `ppocr_el` shares one GPU session between 2 workers.
 
 ## Metrics and decision rule
 
@@ -202,3 +215,4 @@ Setup (NVIDIA driver R595, Container Toolkit, the OCR dependencies) is in [`docs
 | 2026-12-22 | Smoke test: the three OCR stages pass. |
 | 2026-12-22 | First GPU stage: the Qwen3.5-0.8B server started in 739 s (including the first download of the weights). Tesseract found no text on 1 of 5 receipts; the runner treated that wrong answer as a crash and failed the stage. Fixed: only crashes make a run unfinished, wrong answers are scored. The stage is rerun after the smoke test. |
 | 2026-12-22 | Smoke test complete: all 6 combinations run end to end. Peak RAM 4.4–5.3 GB. A first look at the predictions shows the small text models misreading two-line item layouts and computing totals. |
+| 2026-12-23 | Added `ppocr_el`, PP-OCRv5 with the official Greek recogniser on the GPU: 4 OCR engines × 2 text models = 8 combinations, 12 stages. EasyOCR, docTR, Surya and PP-OCRv6 checked and left out (no Greek, or licence). A first CPU read of a dev receipt gave every line, the full ΜΑΡΚ and the VAT table; 14 s per receipt on the CPU, GPU speed to be measured. |
