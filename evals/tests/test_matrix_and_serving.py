@@ -227,3 +227,17 @@ def test_results_tables_are_generated_even_before_any_report_exists(tmp_path):
     assert "`ocr-ppocr_el_cpu` | CPU | – |" in text and "`p1-ppocr_el-qwen35-2b` | `ocr-ppocr_el` | – |" in text
     assert summ.pct({"value": 0.47, "low": 0.388, "high": 0.555, "n": 400}) == "47.0 [38.8, 55.5]"
     assert summ.sec({"n": 40, "p50": 1.234, "p50_ci": [1.1, 1.4]}) == "1.23 [1.10, 1.40]"
+
+
+def test_the_fingerprint_names_every_commit_the_reports_came_from(tmp_path):
+    """A run stopped, fixed and resumed writes its reports from several commits: all are named."""
+    from evals import summarize_experiment as summ
+    from evals.run_matrix import run_id
+
+    x = summ.Experiment("EXP-001", smoke=False, root=tmp_path)
+    for stage, dataset, commit in (("ocr-tesseract", "sroie", "a" * 40), ("ocr-tesseract", "cord", "a" * 40),
+                                   ("ocr-ppocr_el", "sroie", "b" * 40)):
+        out = tmp_path / run_id("EXP-001", stage, dataset, False)
+        out.mkdir()
+        (out / "config.json").write_text(json.dumps({"git": {"commit": commit, "dirty": False}}))
+    assert summ.code_versions(x) == f"`{'a' * 12}` (2 reports), `{'b' * 12}` (1 report)"
