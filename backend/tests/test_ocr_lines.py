@@ -102,7 +102,7 @@ def test_greek_ocr_without_toolkit_says_how_to_install(monkeypatch):
 
 def test_greek_ocr_describe_pins_model_and_toolkit():
     d = GreekOcrEngine(recognizer=FakeRecognizer()).describe()
-    assert d["revision"] and d["toolkit_commit"] and d["segmenter"] == "projection-v1"
+    assert d["revision"] and d["toolkit_commit"] and d["segmenter"] == "projection-v2"
 
 
 def test_tesseract_lines_reads_each_line():
@@ -206,3 +206,27 @@ def test_greek_ocr_batches_are_bounded_by_padded_width_not_only_count():
         assert len(b) == 1 or len(b) * max(widths[i] for i in b) <= 4000
     assert width_batches([100] * 50, max_count=32, max_width=10**6) == [list(range(32)), list(range(32, 50))]
     assert width_batches([9000], max_count=32, max_width=4000) == [[0]]  # too wide: alone, not dropped
+
+
+def test_large_photos_are_scaled_to_the_pixel_cap_before_segmentation():
+    """A 12 MP phone photo made the segmenter see 344 'lines' and the recogniser pass 6 GB (CORD)."""
+    from app.pipeline.ocr.lines import decode_gray
+
+    img = np.full((3000, 2000, 3), 255, np.uint8)
+    ok, png = cv2.imencode(".png", img)
+    gray, info = decode_gray(png.tobytes(), flatten=False, max_pixels=1_500_000)
+    assert gray.shape[0] * gray.shape[1] <= 1_500_000 and info["scale"] == pytest.approx(0.5, abs=0.01)
+    small, info = decode_gray(png.tobytes(), flatten=False, max_pixels=10**8)
+    assert small.shape == (3000, 2000) and info["scale"] == 1.0  # below the cap: untouched
+
+
+def test_implausibly_wide_strips_are_not_sent_to_the_recogniser(monkeypatch):
+    from app.pipeline.ocr import line_engines
+
+    fake = FakeRecognizer()
+    engine = GreekOcrEngine(recognizer=fake)
+    monkeypatch.setattr(line_engines, "MAX_STRIP_WIDTH", 300)
+    lines = engine.read_lines(_png(_page()))
+    sent = [s for b in fake.batches for s in b]
+    assert all(s.shape[1] <= 300 for s in sent)
+    assert len(lines) == len(LINES)  # skipped strips keep their place, as empty lines
