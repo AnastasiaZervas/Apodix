@@ -30,6 +30,10 @@ GREEK_OCR_REPO = "fffoivos/greek-ocr"
 GREEK_OCR_REVISION = "2a7810267f876edff9ab7fb483efb8eb0ea1bdea"  # v0.11
 GREEK_OCR_TOOLKIT_COMMIT = "4716dd244c7f05deb22b220beab3cb15ee079ec2"
 LINE_HEIGHT = 48  # the recogniser's input height
+# One forward pass pads its strips to the widest one, so its memory grows with count x widest width.
+# 32 strips of ~2,000 px peaked at 6.5 GB for one receipt, and three workers together were killed for
+# running out of memory (EXP-001, 2026-12-23). Batches are now capped by padded width instead of count.
+MAX_BATCH_WIDTH = 8192
 GREEK_OCR_CACHE = Path(os.environ.get("APODIX_CACHE", Path.home() / ".cache" / "apodix")) / "greek-ocr"
 
 
@@ -44,6 +48,20 @@ class LineTesseractEngine:
 
     def describe(self) -> dict[str, Any]:
         return {"name": self.name, "segmenter": SEGMENTER, "recogniser": self.tesseract.describe()}
+
+
+def width_batches(widths: list[int], max_count: int, max_width: int = MAX_BATCH_WIDTH) -> list[list[int]]:
+    """Indices grouped narrowest first, each group at most `max_count` strips and at most `max_width`
+    padded pixels wide (count x widest), so peak memory is bounded whatever the receipt. A strip wider
+    than `max_width` goes alone."""
+    batches: list[list[int]] = []
+    for i in sorted(range(len(widths)), key=lambda k: widths[k]):
+        cur = batches[-1] if batches else None
+        if cur and len(cur) < max_count and (len(cur) + 1) * widths[i] <= max_width:
+            cur.append(i)
+        else:
+            batches.append([i])
+    return batches
 
 
 def to_strip(crop: np.ndarray, height: int = LINE_HEIGHT) -> np.ndarray:
@@ -104,7 +122,13 @@ class GreekOcrEngine:
         crops, _ = page_lines(image)
         if not crops:
             return []
-        return self._load().recognize([to_strip(c) for c in crops], bs=self.batch_size)
+        strips = [to_strip(c) for c in crops]
+        recognizer = self._load()
+        out: list[tuple[str, float]] = [("", 0.0)] * len(strips)
+        for batch in width_batches([s.shape[1] for s in strips], self.batch_size):
+            for i, res in zip(batch, recognizer.recognize([strips[i] for i in batch], bs=len(batch)), strict=True):
+                out[i] = res
+        return out
 
     def read(self, image: bytes) -> str:
         return "\n".join(text for text, _ in self.read_lines(image))
@@ -116,7 +140,8 @@ class GreekOcrEngine:
             toolkit = None
         return {"name": self.name, "model": f"{GREEK_OCR_REPO}/{self.size}", "revision": GREEK_OCR_REVISION,
                 "toolkit": toolkit, "toolkit_commit": GREEK_OCR_TOOLKIT_COMMIT, "segmenter": SEGMENTER,
-                "line_height": LINE_HEIGHT, "device": self.device, "torch_threads": self.torch_threads}
+                "line_height": LINE_HEIGHT, "device": self.device, "torch_threads": self.torch_threads,
+                "max_batch_width": MAX_BATCH_WIDTH}
 
 
 def _env_path(var: str) -> Path | None:

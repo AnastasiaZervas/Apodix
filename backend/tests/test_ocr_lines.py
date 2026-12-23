@@ -72,14 +72,17 @@ class FakeRecognizer:
 
     def recognize(self, strips, bs=16):
         self.batches.append(strips)
-        return [(f"line {i}", 0.9) for i in range(len(strips))]
+        return [(f"w{s.shape[1]}", 0.9) for s in strips]  # each strip named by its width
 
 
-def test_greek_ocr_joins_recognised_lines():
+def test_greek_ocr_joins_recognised_lines_in_page_order():
+    """Strips are batched narrowest first; every text must still come back to its own line."""
     fake = FakeRecognizer()
     engine = GreekOcrEngine(recognizer=fake)
-    assert engine.read(_png(_page())) == "\n".join(f"line {i}" for i in range(len(LINES)))
-    assert all(s.shape[0] == 48 for s in fake.batches[0])
+    page = _png(_page())
+    expected = [f"w{to_strip(c).shape[1]}" for c in page_lines(page)[0]]
+    assert engine.read(page) == "\n".join(expected)
+    assert all(s.shape[0] == 48 for b in fake.batches for s in b)
 
 
 def test_greek_ocr_without_toolkit_says_how_to_install(monkeypatch):
@@ -190,3 +193,16 @@ def test_ppocr_keys_come_from_the_official_inference_yml(tmp_path):
     yml.write_text("PostProcess:\n  name: CTCLabelDecode\n  character_dict:\n  - 'Α'\n  - 'Ω'\n  - '%'\n",
                    encoding="utf-8")
     assert write_keys(yml, tmp_path / "keys.txt").read_text(encoding="utf-8") == "Α\nΩ\n%\n"
+
+
+def test_greek_ocr_batches_are_bounded_by_padded_width_not_only_count():
+    """A batch costs count x its widest strip; 32 wide strips peaked at 6.5 GB for one receipt."""
+    from app.pipeline.ocr.line_engines import width_batches
+
+    widths = [3000, 200, 2000, 150, 2600, 180, 900]
+    batches = width_batches(widths, max_count=32, max_width=4000)
+    assert sorted(i for b in batches for i in b) == list(range(len(widths)))  # every strip, once
+    for b in batches:
+        assert len(b) == 1 or len(b) * max(widths[i] for i in b) <= 4000
+    assert width_batches([100] * 50, max_count=32, max_width=10**6) == [list(range(32)), list(range(32, 50))]
+    assert width_batches([9000], max_count=32, max_width=4000) == [[0]]  # too wide: alone, not dropped
