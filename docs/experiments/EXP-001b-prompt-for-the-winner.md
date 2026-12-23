@@ -94,6 +94,16 @@ The same rule as EXP-001, applied to the five extraction stages, with one guard 
 
 ## Results
 
+### Smoke test (5 receipts per stage; plumbing check, not results)
+
+All 8 stages pass (12 min, no failures). The check the field order depends on holds: in every prediction the
+model wrote its fields in the order of its prompt version (`output_keys` in each prediction), so vLLM's guided
+decoding enforces the schema's property order. Under `extract-v1` the model wrote `total` after `items`,
+`vat_breakdown` and `net_total`; under `extract-v1-order` right after `issue_time`. The order costs no time:
+end to end p50 2.40 s (v1), 2.42 s (order), 2.38 s (v2), 1.90 s (0.8B, v2).
+
+### Full run
+
 Pending.
 
 ## Log
@@ -101,3 +111,4 @@ Pending.
 | Date | Change |
 |---|---|
 | 2026-12-23 | Experiment defined after the EXP-001 analysis; decision rule written before any run. |
+| 2026-12-23 | Smoke test: 8 stages pass; the grammar writes the fields in the version's order. |
