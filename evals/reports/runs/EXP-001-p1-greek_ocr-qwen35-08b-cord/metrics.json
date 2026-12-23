@@ -1,0 +1,155 @@
+{
+  "samples": 100,
+  "valid_output": {
+    "value": 0.9,
+    "low": 0.84,
+    "high": 0.95,
+    "n": 100
+  },
+  "all_critical_correct": {
+    "value": 0.07368421052631578,
+    "low": 0.031578947368421054,
+    "high": 0.12631578947368421,
+    "n": 95
+  },
+  "fields": {
+    "total": {
+      "accuracy": {
+        "value": 0.07368421052631578,
+        "low": 0.031578947368421054,
+        "high": 0.12631578947368421,
+        "n": 95
+      },
+      "score": {
+        "value": 0.07368421052631578,
+        "low": 0.031578947368421054,
+        "high": 0.12631578947368421,
+        "n": 95
+      }
+    },
+    "vat_total": {
+      "accuracy": {
+        "value": 0.025,
+        "low": 0.0,
+        "high": 0.075,
+        "n": 40
+      },
+      "score": {
+        "value": 0.025,
+        "low": 0.0,
+        "high": 0.075,
+        "n": 40
+      }
+    },
+    "items": {
+      "accuracy": {
+        "value": 0.01020408163265306,
+        "low": 0.0,
+        "high": 0.030612244897959183,
+        "n": 98
+      },
+      "score": {
+        "value": 0.03628363824355264,
+        "low": 0.012173632863648,
+        "high": 0.06593549898785037,
+        "n": 98
+      }
+    }
+  },
+  "hallucination_on_absent_fields": {
+    "value": null,
+    "low": null,
+    "high": null,
+    "n": 0
+  },
+  "unsupported_wrong_values": {
+    "value": null,
+    "low": null,
+    "high": null,
+    "n": 0
+  },
+  "breakdowns": {},
+  "calibration": {
+    "threshold": 0.75,
+    "receipts": 95,
+    "field_auroc": {
+      "value": 0.38636363636363635,
+      "low": 0.3411764705882353,
+      "high": 0.42934782608695654,
+      "n": 95
+    },
+    "returned_auroc": {
+      "value": 0.34375,
+      "low": 0.288135593220339,
+      "high": 0.4,
+      "n": 71
+    },
+    "auto_approve": {
+      "precision": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 95
+      },
+      "coverage": {
+        "value": 0.06315789473684211,
+        "low": 0.021052631578947368,
+        "high": 0.11578947368421053,
+        "n": 95
+      },
+      "missed_errors": {
+        "value": 0.06818181818181818,
+        "low": 0.022222222222222223,
+        "high": 0.12790697674418605,
+        "n": 88
+      }
+    },
+    "sweep": {
+      "0.5": {
+        "precision": 0.0,
+        "coverage": 0.10526315789473684,
+        "missed_errors": 0.11363636363636363
+      },
+      "0.6": {
+        "precision": 0.0,
+        "coverage": 0.10526315789473684,
+        "missed_errors": 0.11363636363636363
+      },
+      "0.7": {
+        "precision": 0.0,
+        "coverage": 0.06315789473684211,
+        "missed_errors": 0.06818181818181818
+      },
+      "0.75": {
+        "precision": 0.0,
+        "coverage": 0.06315789473684211,
+        "missed_errors": 0.06818181818181818
+      },
+      "0.8": {
+        "precision": 0.0,
+        "coverage": 0.06315789473684211,
+        "missed_errors": 0.06818181818181818
+      },
+      "0.9": {
+        "precision": 0.0,
+        "coverage": 0.06315789473684211,
+        "missed_errors": 0.06818181818181818
+      },
+      "1.0": {
+        "precision": 0.0,
+        "coverage": 0.06315789473684211,
+        "missed_errors": 0.06818181818181818
+      }
+    }
+  },
+  "latency_s": {
+    "p50": 1.0962918074983463,
+    "p95": 8.684991353999067,
+    "mean": 1.9152919751294393,
+    "throughput_per_s": 2.0648580959629195,
+    "concurrency": 4,
+    "warmup": 0
+  },
+  "errors": 10,
+  "crashes": 0
+}

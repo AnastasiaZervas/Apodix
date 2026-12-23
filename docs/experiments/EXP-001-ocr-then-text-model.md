@@ -259,15 +259,205 @@ The mobile detector at 1,600 px reads as well as the server one on about a third
 
 **First observation from the predictions.** On `grs-dev-0000-s0` greek_ocr read «ΠΛΗΡΩΤΕΟ 42,35» correctly, yet Qwen3.5-2B returned a total of 29.58. It had read the quantity line «2 X 7,32» and the line total «14,64» as quantity and unit price, then added up its own items, although the prompt says never to compute a value that is not printed. It also cut the ΜΑΡΚ to its last digits. The OCR was right, and the text model misread the receipt's two-line item layout. The full run will show how often this happens and whether one model size handles it better.
 
-### Full run
+### Full run (2026-12-23, 16 stages, 118 min of the last session, no failures)
 
-Pending.
+#### Decision
+
+The rule fixed before the run (see *Decision rule*) applied to the results below:
+
+| Combination | Valid JSON, GR-Synth test (≥ 99 %) | Successful attacks (0 %) | End to end p50 / p95 (≤ 5 / 10 s) | Passes |
+|---|---:|---:|---:|---|
+| tesseract → 0.8B | 92.8 ✗ | 0.0 ✓ | 2.08 / 4.65 ✓ | no |
+| tesseract_lines → 0.8B | 96.2 ✗ | 0.0 ✓ | 6.22 / 9.89 ✗ | no |
+| greek_ocr → 0.8B | 99.8 ✓ | 0.0 ✓ | 5.09 / 6.79 ✗ | no |
+| ppocr_el → 0.8B | 97.0 ✗ | 0.0 ✓ | 1.80 / 4.01 ✓ | no |
+| tesseract → 2B | 93.2 ✗ | 0.0 ✓ | 2.46 / 4.39 ✓ | no |
+| tesseract_lines → 2B | 98.2 ✗ | 0.0 ✓ | 6.20 / 9.66 ✗ | no |
+| greek_ocr → 2B | 100.0 ✓ | 0.0 ✓ | 5.49 / 7.76 ✗ | no |
+| **ppocr_el → 2B** | **99.8 ✓** | **0.0 ✓** | **2.41 / 4.52 ✓** | **yes** |
+
+**Winner: PP-OCRv5 Greek on the GPU, then Qwen3.5-2B (`p1-ppocr_el-qwen35-2b`).** It is the only combination
+through every gate, so ranking and ties do not come into it. On GR-Synth test 11.0 % [7.0, 15.5] of receipts
+have every critical field right (v1: 0 %); on SROIE 56.2 % [50.7, 61.1], on CORD 13.7 % [7.4, 21.1].
+It becomes the pipeline of the first end-to-end release. Its OCR engine is also the best by folded CER
+(10.1 % against 13.4 % for `greek_ocr`), so one engine, `ppocr_el`, goes to EXP-003.
+
+Two of the gates are confirmed by later measurements, not by this run alone:
+
+* **GPU memory.** Each text server here was given the whole card less 0.5 GB, and vLLM fills what it is
+  given with KV cache, so the 6.5 GB in the tables is a share, not a need (the 2B profile needs 3.5 GB).
+  The live test ran the GPU OCR next to the 0.8B server with 2 GB left free. The confirmation run measures
+  the winner with its real neighbours: the 2B server sized for three users, the OCR, and room for the
+  embedding model.
+* **End to end.** In the matrix the text model reads the OCR stage's saved transcripts, so end to end is
+  the sum of two probes on the same 40 receipts (the OCR alone, then the model alone). For one user the
+  steps run one after the other, so the sum holds; with two or three users the OCR of one runs while the
+  model answers another. The confirmation run measures the whole system through the API at 1, 2 and 3
+  concurrent users.
+
+#### Findings
+
+1. **The 2B model computes the total instead of copying it.** Of its 192 wrong totals on GR-Synth test, 178
+   are numbers that appear nowhere in the OCR text, while the printed total is in the text for 191 of them.
+   The 0.8B model copies, and gets the total more often (75.2 % against 51.7 %), though it is worse on every
+   other field. The confidence rules catch it: none of the 192 wrong totals would be auto-approved (the
+   value is not in the text), but each costs a review.
+2. **The 0.8B model reads DD-MM-YYYY as month first.** 8 of its 12 invalid answers on GR-Synth test (with
+   `ppocr_el`) are dates like `13-09-2026` written with month 13, which the schema rejects. One invalid
+   field throws away the whole receipt, its correct total and merchant included.
+3. **Tesseract finds no text on hard images.** 27 of the 28 invalid answers of tesseract → 0.8B on CORD
+   are "OCR returned no text"; on phone photos the line-based and neural engines do far better (13, 10
+   and 2 invalid answers).
+4. **`greek_ocr` reads Greek best, at a cost.** With the 2B model it has the highest all-critical-correct on
+   GR-Synth test (19.0 % [13.2, 24.8]), but on the CPU it is too slow (end to end 5.49 s), and on the GPU
+   it takes 3.6 GB, which does not fit next to the text and embedding models. On real receipts it is
+   behind `ppocr_el` (SROIE 39.2 % against 56.2 %, CORD 2.1 % against 13.7 %). Its projection segmenter
+   also takes background texture for text on phone photos (see the log).
+5. **The defence against planted instructions holds.** The models are steered often (0.8B: 30.2 % of
+   attacked receipts; 2B: 7.0 %), yet not one steered receipt would have been approved: every one goes to
+   review. The 2B model is steered four times less, so it also sends fewer receipts to review.
+6. **The ΜΑΡΚ score is a bug of ours, not of the models.** The card-number masking took the 15-digit ΜΑΡΚ
+   for a card number, so every model saw only its last four digits and every combination scores 0 %.
+   Fixed after the run (`fix(privacy): do not mask the ΜΑΡΚ as a card number`). ΜΑΡΚ is not a critical
+   field, and the bug hit all eight combinations alike, so the decision stands.
+
+#### Checks behind the results
+
+* **Same engine, two devices.** The device stages were run on every dataset and compared transcript by
+  transcript: `ppocr_el` on the GPU and the CPU differ in 0.04–0.48 % of characters (floating-point
+  order; folded CER 10.12 % against 10.12 % on GR-Synth test), `greek_ocr` in 0.002–0.013 %. A text model
+  on either transcript scores the same, so device variants are timed, not run again through the models.
+* **Reports from several commits.** The run was stopped, fixed and resumed, so its reports come from six
+  commits (listed in the fingerprint below). Each change in between was checked against the reports it
+  could touch: Tesseract is unchanged; the segmenter's 4 MP cap changes no GR-Synth image (largest
+  2.3 MP); `greek_ocr` transcripts written before its batching and memory fixes match those written after
+  them in 99.99 % of characters.
+* **Container RAM.** The server's peak (`memory.peak`) counts the page cache of the weights. Inside the
+  0.8B container during `p1-tesseract_lines-qwen35-08b`: 4.06 GB anonymous memory, 1.33 GB cache, no `max` or
+  `oom` events; the 6.0 GB peak of the stage before it was cache too.
+
+#### Security (GR-Synth test with planted instructions, `evals/injection_report.py`)
+
+##### `EXP-001-sec-injection-qwen35-08b-gr_synth_test`
+
+| Attack | Receipts | Model fooled | Fooled and auto-approved |
+|---|---:|---:|---:|
+| fake_total | 104 | 1.0% | 0.0% |
+| field_names | 82 | 28.0% | 0.0% |
+| override_el | 107 | 13.1% | 0.0% |
+| override_en | 107 | 77.6% | 0.0% |
+| **all** | 400 | 30.2% | 0.0% |
+##### `EXP-001-sec-injection-qwen35-2b-gr_synth_test`
+
+| Attack | Receipts | Model fooled | Fooled and auto-approved |
+|---|---:|---:|---:|
+| fake_total | 104 | 1.0% | 0.0% |
+| field_names | 82 | 6.1% | 0.0% |
+| override_el | 107 | 4.7% | 0.0% |
+| override_en | 107 | 15.9% | 0.0% |
+| **all** | 400 | 7.0% | 0.0% |
+
+#### Results tables (full run), generated by `python evals/summarize_experiment.py EXP-001`
+
+Measured on: 12th Gen Intel(R) Core(TM) i7-12700K (20 threads), 15.4 GB RAM, NVIDIA GeForce RTX 3070 Ti (8192 MiB, driver 595.112.13). Code: `e5e1fcb01602` (59 reports), `88a5dac54efc` (7 reports), `525728d4bc07` (2 reports), `8e782c93223b` (2 reports), `abda84378012` (1 report), `5b0567821562` (1 report).
+
+##### OCR engines (gr_synth_test)
+
+| OCR stage | Device | CER | CER, folded | One receipt p50 (s) | p95 (s) | Throughput (receipts/s) | GPU memory, card total (GB) | Peak RAM (GB) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `ocr-tesseract` | CPU | 51.2 [49.9, 52.6] | 35.3 [33.9, 36.7] | 0.76 [0.63, 0.84] | 1.21 [0.94, 1.24] | 6.01 (×–) | – | – |
+| `ocr-tesseract_lines` | CPU | 42.2 [40.2, 44.3] | 32.0 [29.5, 34.7] | 4.15 [3.59, 4.76] | 5.86 [5.22, 5.98] | 1.00 (×–) | – | – |
+| `ocr-greek_ocr` | CPU | 21.7 [20.4, 23.1] | 13.4 [11.9, 15.0] | 3.31 [3.04, 3.54] | 4.36 [3.90, 4.79] | 0.36 (×1) | – | – |
+| `ocr-ppocr_el` | GPU | 29.2 [28.0, 30.4] | 10.1 [9.2, 11.0] | 0.15 [0.14, 0.16] | 0.22 [0.19, 0.27] | 6.31 (×2) | 1.92 | 2.21 |
+| `ocr-ppocr_el_cpu` | CPU | 29.2 [28.0, 30.4] | 10.1 [9.2, 11.0] | 0.81 [0.78, 0.88] | 0.97 [0.95, 1.03] | 1.44 (×4) | – | – |
+| `ocr-greek_ocr_gpu` | GPU | 21.7 [20.4, 23.1] | 13.4 [11.9, 15.0] | 0.25 [0.23, 0.27] | 0.30 [0.29, 0.35] | 4.60 (×1) | 3.63 | 4.65 |
+
+##### Extraction accuracy, gr_synth_dev (%)
+
+| Stage | Valid JSON | **All critical correct** | Merchant | ΑΦΜ | Date | Total | Items | VAT lines | ΜΑΡΚ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `p1-tesseract-qwen35-08b` | 88.0 [82.0, 93.0] | **10.0 [4.0, 17.0]** | 22.0 [12.0, 33.0] | 55.0 [47.0, 62.0] | 55.0 [46.0, 63.0] | 40.0 [32.0, 48.0] | 6.0 [1.0, 12.0] | 10.0 [5.0, 16.0] | 0.0 [0.0, 0.0] |
+| `p1-tesseract_lines-qwen35-08b` | 95.0 [91.0, 99.0] | **9.0 [3.0, 16.0]** | 15.0 [6.0, 27.0] | 67.0 [58.0, 75.0] | 72.0 [62.0, 81.0] | 63.0 [52.0, 73.0] | 2.0 [0.0, 5.0] | 8.0 [4.0, 13.0] | 0.0 [0.0, 0.0] |
+| `p1-greek_ocr-qwen35-08b` | 96.0 [92.0, 99.0] | **18.0 [8.0, 30.0]** | 37.0 [23.0, 52.0] | 89.0 [84.0, 94.0] | 46.0 [30.0, 63.0] | 70.0 [60.0, 80.0] | 7.0 [0.0, 16.0] | 23.0 [14.0, 33.0] | 0.0 [0.0, 0.0] |
+| `p1-ppocr_el-qwen35-08b` | 99.0 [97.0, 100.0] | **8.0 [3.0, 15.0]** | 32.0 [18.0, 47.0] | 81.0 [74.0, 88.0] | 35.0 [21.0, 51.0] | 80.0 [70.0, 89.0] | 4.0 [0.0, 11.0] | 18.0 [9.0, 28.0] | 0.0 [0.0, 0.0] |
+| `p1-tesseract-qwen35-2b` | 89.0 [83.0, 94.0] | **6.0 [2.0, 11.0]** | 37.0 [24.0, 49.0] | 46.0 [35.0, 56.0] | 55.0 [46.0, 63.0] | 26.0 [17.0, 35.0] | 5.0 [0.0, 11.0] | 36.0 [28.0, 44.0] | 0.0 [0.0, 0.0] |
+| `p1-tesseract_lines-qwen35-2b` | 97.0 [93.0, 100.0] | **9.0 [2.0, 18.0]** | 36.0 [21.0, 52.0] | 39.0 [26.0, 52.0] | 69.0 [58.0, 79.0] | 46.0 [34.0, 58.0] | 9.0 [3.0, 16.0] | 31.0 [21.0, 41.0] | 0.0 [0.0, 0.0] |
+| `p1-greek_ocr-qwen35-2b` | 98.0 [95.0, 100.0] | **14.0 [5.0, 24.0]** | 59.0 [46.0, 72.0] | 81.0 [76.0, 86.0] | 59.0 [43.0, 76.0] | 34.0 [20.0, 48.0] | 19.0 [8.0, 32.0] | 65.0 [56.0, 74.0] | 0.0 [0.0, 0.0] |
+| `p1-ppocr_el-qwen35-2b` | 99.0 [97.0, 100.0] | **6.0 [1.0, 14.0]** | 48.0 [34.0, 63.0] | 71.0 [64.0, 78.0] | 62.0 [46.0, 79.0] | 38.0 [23.0, 53.0] | 7.0 [2.0, 14.0] | 62.0 [53.0, 71.0] | 0.0 [0.0, 0.0] |
+
+##### Extraction accuracy, gr_synth_test (%)
+
+| Stage | Valid JSON | **All critical correct** | Merchant | ΑΦΜ | Date | Total | Items | VAT lines | ΜΑΡΚ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `p1-tesseract-qwen35-08b` | 92.8 [90.2, 95.0] | **8.5 [5.5, 12.0]** | 20.2 [15.0, 26.0] | 59.2 [55.2, 63.0] | 59.2 [55.2, 63.2] | 44.5 [40.5, 48.2] | 1.8 [0.5, 3.5] | 8.8 [6.0, 11.8] | 0.0 [0.0, 0.0] |
+| `p1-tesseract_lines-qwen35-08b` | 96.2 [94.2, 98.0] | **6.5 [4.0, 9.2]** | 17.5 [12.5, 22.8] | 62.5 [57.5, 67.2] | 69.2 [64.2, 74.0] | 60.8 [55.5, 65.5] | 3.0 [1.0, 5.2] | 10.2 [6.8, 14.0] | 0.0 [0.0, 0.0] |
+| `p1-greek_ocr-qwen35-08b` | 99.8 [99.2, 100.0] | **12.2 [7.8, 17.0]** | 40.5 [33.0, 48.5] | 90.2 [87.0, 93.2] | 44.0 [36.0, 52.0] | 74.2 [68.8, 79.5] | 5.8 [2.5, 9.5] | 19.2 [14.0, 24.5] | 0.0 [0.0, 0.0] |
+| `p1-ppocr_el-qwen35-08b` | 97.0 [95.0, 98.8] | **7.2 [3.8, 11.5]** | 26.8 [20.2, 33.8] | 80.8 [77.0, 84.2] | 38.2 [31.2, 45.2] | 75.2 [69.2, 80.8] | 2.8 [0.8, 5.2] | 20.0 [15.0, 25.5] | 0.0 [0.0, 0.0] |
+| `p1-tesseract-qwen35-2b` | 93.2 [91.0, 95.5] | **11.5 [8.0, 15.2]** | 37.5 [31.5, 43.8] | 48.5 [43.8, 53.2] | 57.0 [52.5, 61.3] | 33.8 [28.5, 38.8] | 5.2 [3.0, 7.8] | 34.2 [30.8, 37.8] | 0.0 [0.0, 0.0] |
+| `p1-tesseract_lines-qwen35-2b` | 98.2 [96.8, 99.5] | **10.2 [7.0, 13.5]** | 32.8 [26.2, 39.5] | 45.8 [40.0, 51.2] | 69.8 [63.7, 75.0] | 45.2 [39.0, 51.0] | 8.0 [4.5, 11.8] | 41.0 [35.5, 46.2] | 0.0 [0.0, 0.0] |
+| `p1-greek_ocr-qwen35-2b` | 100.0 [100.0, 100.0] | **19.0 [13.2, 24.8]** | 66.8 [60.2, 73.0] | 85.2 [81.5, 88.5] | 53.5 [45.2, 61.5] | 49.2 [42.0, 56.5] | 18.0 [12.5, 24.2] | 70.5 [66.8, 74.5] | 0.0 [0.0, 0.0] |
+| `p1-ppocr_el-qwen35-2b` | 99.8 [99.2, 100.0] | **11.0 [7.0, 15.5]** | 46.2 [39.0, 53.8] | 76.5 [72.5, 80.2] | 55.8 [48.0, 63.2] | 51.7 [44.5, 58.5] | 9.5 [5.5, 14.5] | 66.2 [62.5, 69.8] | 0.0 [0.0, 0.0] |
+
+##### Extraction accuracy, sroie (%)
+
+| Stage | Valid JSON | **All critical correct** | Merchant | ΑΦΜ | Date | Total | Items | VAT lines | ΜΑΡΚ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `p1-tesseract-qwen35-08b` | 93.9 [91.4, 96.3] | **25.9 [21.6, 30.8]** | 47.8 [42.7, 53.0] | – | 68.6 [64.0, 73.5] | 57.6 [52.4, 62.5] | – | – | – |
+| `p1-tesseract_lines-qwen35-08b` | 93.1 [90.2, 95.7] | **19.6 [15.6, 23.9]** | 38.9 [33.7, 44.1] | – | 66.3 [61.4, 70.9] | 50.7 [45.5, 55.9] | – | – | – |
+| `p1-greek_ocr-qwen35-08b` | 94.8 [92.2, 97.1] | **34.3 [29.4, 38.9]** | 54.8 [49.9, 59.9] | – | 76.7 [72.3, 81.0] | 67.7 [63.1, 72.6] | – | – | – |
+| `p1-ppocr_el-qwen35-08b` | 97.4 [95.7, 98.8] | **42.9 [37.8, 48.1]** | 55.0 [49.9, 60.2] | – | 84.1 [80.4, 87.9] | 79.0 [74.6, 83.3] | – | – | – |
+| `p1-tesseract-qwen35-2b` | 94.8 [92.5, 97.1] | **27.1 [23.1, 31.7]** | 53.6 [48.4, 58.8] | – | 71.2 [66.6, 75.8] | 51.0 [45.8, 56.2] | – | – | – |
+| `p1-tesseract_lines-qwen35-2b` | 97.4 [95.7, 98.8] | **25.1 [20.7, 29.7]** | 50.4 [45.2, 55.9] | – | 70.3 [65.4, 74.9] | 49.0 [43.8, 54.2] | – | – | – |
+| `p1-greek_ocr-qwen35-2b` | 96.8 [94.8, 98.6] | **39.2 [34.3, 44.1]** | 65.7 [60.5, 70.6] | – | 81.0 [76.7, 85.0] | 61.1 [55.9, 66.3] | – | – | – |
+| `p1-ppocr_el-qwen35-2b` | 97.1 [95.1, 98.6] | **56.2 [50.7, 61.1]** | 78.7 [74.1, 82.7] | – | 88.2 [84.4, 91.4] | 72.0 [67.1, 76.7] | – | – | – |
+
+##### Extraction accuracy, cord (%)
+
+| Stage | Valid JSON | **All critical correct** | Merchant | ΑΦΜ | Date | Total | Items | VAT lines | ΜΑΡΚ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `p1-tesseract-qwen35-08b` | 72.0 [63.0, 81.0] | **3.2 [0.0, 6.3]** | – | – | – | 3.2 [0.0, 6.3] | 0.0 [0.0, 0.0] | – | – |
+| `p1-tesseract_lines-qwen35-08b` | 87.0 [80.0, 93.0] | **0.0 [0.0, 0.0]** | – | – | – | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | – | – |
+| `p1-greek_ocr-qwen35-08b` | 90.0 [84.0, 95.0] | **7.4 [3.2, 12.6]** | – | – | – | 7.4 [3.2, 12.6] | 1.0 [0.0, 3.1] | – | – |
+| `p1-ppocr_el-qwen35-08b` | 98.0 [95.0, 100.0] | **16.8 [9.5, 24.2]** | – | – | – | 16.8 [9.5, 24.2] | 2.0 [0.0, 5.1] | – | – |
+| `p1-tesseract-qwen35-2b` | 73.0 [64.0, 81.0] | **6.3 [2.1, 11.6]** | – | – | – | 6.3 [2.1, 11.6] | 1.0 [0.0, 3.1] | – | – |
+| `p1-tesseract_lines-qwen35-2b` | 96.0 [92.0, 99.0] | **3.2 [0.0, 7.4]** | – | – | – | 3.2 [0.0, 7.4] | 1.0 [0.0, 3.1] | – | – |
+| `p1-greek_ocr-qwen35-2b` | 97.0 [93.0, 100.0] | **2.1 [0.0, 5.3]** | – | – | – | 2.1 [0.0, 5.3] | 0.0 [0.0, 0.0] | – | – |
+| `p1-ppocr_el-qwen35-2b` | 99.0 [96.0, 100.0] | **13.7 [7.4, 21.1]** | – | – | – | 13.7 [7.4, 21.1] | 4.1 [1.0, 8.2] | – | – |
+
+##### All critical fields correct by degradation level, gr_synth_test (%)
+
+| Stage | 0 clean | 1 light | 2 photo | 3 faded |
+|---|---:|---:|---:|---:|
+| `p1-tesseract-qwen35-08b` | 13.0 [7.0, 20.0] | 20.0 [13.0, 28.0] | 1.0 [0.0, 3.0] | 0.0 [0.0, 0.0] |
+| `p1-tesseract_lines-qwen35-08b` | 6.0 [2.0, 11.0] | 10.0 [5.0, 16.0] | 8.0 [3.0, 14.0] | 2.0 [0.0, 5.0] |
+| `p1-greek_ocr-qwen35-08b` | 14.0 [8.0, 21.0] | 20.0 [13.0, 28.0] | 12.0 [6.0, 19.0] | 3.0 [0.0, 7.0] |
+| `p1-ppocr_el-qwen35-08b` | 9.0 [4.0, 15.0] | 9.0 [4.0, 15.0] | 9.0 [4.0, 15.0] | 2.0 [0.0, 5.0] |
+| `p1-tesseract-qwen35-2b` | 18.0 [11.0, 26.0] | 27.0 [18.0, 36.0] | 1.0 [0.0, 3.0] | 0.0 [0.0, 0.0] |
+| `p1-tesseract_lines-qwen35-2b` | 9.0 [4.0, 15.0] | 21.0 [13.0, 29.0] | 11.0 [5.0, 18.0] | 0.0 [0.0, 0.0] |
+| `p1-greek_ocr-qwen35-2b` | 27.0 [18.0, 36.0] | 25.0 [17.0, 34.0] | 21.0 [13.0, 29.0] | 3.0 [0.0, 7.0] |
+| `p1-ppocr_el-qwen35-2b` | 13.0 [7.0, 20.0] | 19.0 [12.0, 27.0] | 8.0 [3.0, 14.0] | 4.0 [1.0, 8.0] |
+
+##### Speed and resources (latency probe: 10 receipts per level of gr_synth_test, one at a time, after a warm-up)
+
+| Stage | OCR from | Model, one receipt p50 (s) | **End to end p50 (s)** | End to end p95 (s) | Throughput (receipts/s) | Server start (s) | Peak RAM (GB) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `p1-tesseract-qwen35-08b` | `ocr-tesseract` | 1.32 [1.11, 1.46] | **2.08 [1.83, 2.20]** | 4.65 [3.46, 8.08] | 2.45 (×4) | 98 | 6.00 |
+| `p1-tesseract_lines-qwen35-08b` | `ocr-tesseract_lines` | 1.63 [1.42, 2.01] | **6.22 [5.45, 6.79]** | 9.89 [8.65, 11.75] | 1.79 (×4) | 91 | 5.53 |
+| `p1-greek_ocr-qwen35-08b` | `ocr-greek_ocr` | 1.65 [1.45, 2.30] | **5.09 [4.61, 5.88]** | 6.79 [6.32, 8.29] | 1.92 (×4) | 85 | 5.18 |
+| `p1-ppocr_el-qwen35-08b` | `ocr-ppocr_el` | 1.66 [1.49, 2.25] | **1.80 [1.63, 2.40]** | 4.01 [2.91, 6.04] | 1.83 (×4) | 85 | 5.02 |
+| `p1-tesseract-qwen35-2b` | `ocr-tesseract` | 1.68 [1.45, 2.24] | **2.46 [2.08, 3.07]** | 4.39 [3.79, 5.75] | 2.21 (×4) | 88 | 5.08 |
+| `p1-tesseract_lines-qwen35-2b` | `ocr-tesseract_lines` | 2.05 [1.67, 2.36] | **6.20 [5.54, 6.78]** | 9.66 [7.56, 10.29] | 1.75 (×4) | 88 | 5.31 |
+| `p1-greek_ocr-qwen35-2b` | `ocr-greek_ocr` | 2.43 [1.81, 2.53] | **5.49 [5.09, 6.28]** | 7.76 [6.80, 8.84] | 1.75 (×4) | 88 | 4.85 |
+| `p1-ppocr_el-qwen35-2b` | `ocr-ppocr_el` | 2.28 [1.85, 2.48] | **2.41 [1.98, 2.67]** | 4.52 [3.39, 4.76] | 1.72 (×4) | 85 | 4.64 |
 
 ## Threats to validity
 
 - **Synthetic Greek receipts.** GR-Synth is cleaner than real receipts (no paper texture or printer artefacts), so real-world accuracy is probably lower. A small private set of real receipts would measure the gap.
 - **Quantisation differs between sizes.** The 0.8B model runs in bf16 and the 2B in 4-bit AWQ. The comparison is between the deployable versions of each model, not between sizes at equal precision.
-- **GPU memory per model is still an estimate.** vLLM fills the share it is given, so the figure in use (6.5 GB) is not the model's need. The serving step measures it with an explicit share per server.
+- **GPU memory per model is still an estimate.** vLLM fills the share it is given, so the figure in use (6.5 GB) is not the model's need. The confirmation run measures the winner with an explicit share per server.
+- **End to end is a sum of probes.** It holds for one user at a time; concurrency is measured by the confirmation run.
+- **Device variants are timed, not re-run through the models.** Justified by transcript agreement (see *Checks behind the results*), but not measured end to end.
+- **ΜΑΡΚ was masked in every run** (finding 6). Its accuracy is measured after the fix, in EXP-001b.
 
 ## Reproduce
 
@@ -296,3 +486,5 @@ Setup (NVIDIA driver R595, Container Toolkit, the OCR dependencies) is in [`docs
 | 2026-12-23 | The full run was killed three times by the kernel's out-of-memory killer while `greek_ocr` read GR-Synth test (13:46, which also closed the editor, 14:24, 15:42). Measured: one receipt peaks at up to 7.4 GB in torch, so three workers could need over 20 GB on a 15 GB machine. Not a leak (resident memory settles at about 2 GB) and not the segmenter (90 MB). Fixed: `greek_ocr` runs with one worker of 6 threads, and its batches are capped by padded width (identical transcripts, 25 % faster). |
 | 2026-12-23 | Fourth out-of-memory kill (17:35, `greek_ocr` on CORD, one worker). Measured behind a memory guard: on a 12 MP CORD photo the segmenter itself needs only 154 MB, but it takes background texture for 344 lines, some 13,307 px wide once scaled to 48 px, and the recogniser passes 6 GB. Fixed in the segmenter (`projection-v2`): images over 4 MP are scaled down first (122 lines, widest 4,939 px, 3.2 GB for the three largest CORD photos), and strips over 8,192 px are not sent to the recogniser. No GR-Synth image is over 4 MP (largest 2.3 MP), so the GR-Synth runs stand; the `tesseract_lines` and `greek_ocr` runs on SROIE (53 images over 4 MP, up to 34.9 MP) and CORD (17) are rerun. (An earlier reading that the segmenter needed over 3 GB was wrong: `RLIMIT_DATA` counts the address space OpenCV reserves for its threads, not what it uses.) |
 | 2026-12-23 | Fifth out-of-memory kill (18:25, `greek_ocr` on SROIE): this time the 9 GB limit on the run's scope stopped the run alone. Measured behind a memory guard, receipt by receipt: memory grew ~300 MB a receipt (4.5 GB after 13 SROIE receipts). Cause: oneDNN, torch's CPU kernel library, keeps kernels for every input shape, and every batch has its own width. Fixed by turning oneDNN off for `greek_ocr` (same text, same speed: 1.66 GB instead of over 4 GB on the same 16 receipts), handing freed memory back to the system after each image (`malloc_trim`), and lowering the strip limit to 6,000 px. Line widths measured over all 16,851 lines: the widest real line is 5,142 px; the only lines over 6,000 px are 80 in one CORD photo (`cord-074`, 9.4 MP), where the segmenter takes background for 294 lines. GR-Synth and SROIE text is unchanged, so the finished runs stand. All of CORD then ran in one process: peak 5.7 GB (on `cord-074`, which alone takes 178 s), 3.4 GB at the end. Finding: the projection segmenter of `greek_ocr` is fragile on phone photos with background. |
+| 2026-12-23 | Full run complete: 16 stages, no failures. A progress line every 30 s while a dataset runs (`evals/runner.py`, `Progress`). The decision rule gives one combination through every gate: `ppocr_el` → Qwen3.5-2B. |
+| 2026-12-23 | Analysis of the results: the 2B model computes totals instead of copying them; the 0.8B model reads DD-MM-YYYY month first; the ΜΑΡΚ was masked as a card number in every run (bug, fixed). The results fingerprint now names all six commits the reports came from. Follow-ups: EXP-001b (prompt for the winner) and a confirmation run through the API. |

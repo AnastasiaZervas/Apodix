@@ -1,0 +1,44 @@
+{
+  "run_id": "EXP-001-ocr-tesseract-cord",
+  "created_utc": "2026-12-23T11:17:32+00:00",
+  "git": {
+    "commit": "88a5dac54efcb1f08a4849966752ce19d08e465e",
+    "dirty": false
+  },
+  "dataset": {
+    "currency": "IDR",
+    "license": "CC-BY-4.0",
+    "name": "cord",
+    "repo": "naver-clova-ix/cord-v2",
+    "revision": "7f0115a4b758a71d6473b8d085751692da2fef98",
+    "samples": 100,
+    "scored_fields": [
+      "total",
+      "vat_total",
+      "items"
+    ],
+    "split": "test",
+    "task": "receipt_kie"
+  },
+  "predictor": {
+    "name": "tesseract",
+    "engine": "tesseract 5.3.0",
+    "langs": "ell+eng",
+    "psm": 3,
+    "oem": 1,
+    "dpi": 300,
+    "tessdata": "v1-android/app/src/main/assets/tessdata",
+    "models": {
+      "ell.traineddata": "288b4ea00bab450c",
+      "eng.traineddata": "8280aed0782fe272"
+    }
+  },
+  "params": {
+    "limit": null,
+    "workers": 4
+  },
+  "environment": {
+    "python": "3.11.2",
+    "platform": "Linux-6.1.0-59-amd64-x86_64-with-glibc2.36"
+  }
+}

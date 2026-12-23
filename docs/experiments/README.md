@@ -20,7 +20,7 @@ flowchart LR
 | Experiment | Pipeline | Status | Headline |
 |---|---|---|---|
 | [EXP-000](EXP-000-v1-baseline.md) | P0: Apodix v1 (Tesseract + rules) | Complete | Merchant + date + total right on 12.0 % of Greek receipts; every critical field on 0 % |
-| [EXP-001](EXP-001-ocr-then-text-model.md) | P1: OCR (3 on the CPU, PP-OCRv5 Greek on the GPU), then Qwen3.5 0.8B / 2B | Smoke test of the new OCR, then the full run | – |
+| [EXP-001](EXP-001-ocr-then-text-model.md) | P1: OCR (3 on the CPU, PP-OCRv5 Greek on the GPU), then Qwen3.5 0.8B / 2B | ✅ Done (2026-12-23) | PP-OCRv5 Greek (GPU) → Qwen3.5-2B: the only combination through every gate; 11 % of GR-Synth receipts fully right (v1: 0 %), 56 % of SROIE |
 | [EXP-002](EXP-002-vision-model.md) | P2: vision-language model | Planned | – |
 | [EXP-003](EXP-003-vision-with-ocr-crosscheck.md) | P3: VLM + independent OCR, per-field confidence | Planned | – |
 | EXP-004 | Phase B: embedding model for the assistant's search | Planned after phase A | – |

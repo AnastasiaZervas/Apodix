@@ -1,0 +1,68 @@
+{
+  "run_id": "EXP-001-ocr-tesseract_lines-gr_synth_test",
+  "created_utc": "2026-12-23T11:26:08+00:00",
+  "git": {
+    "commit": "88a5dac54efcb1f08a4849966752ce19d08e465e",
+    "dirty": false
+  },
+  "dataset": {
+    "currency": "EUR",
+    "fonts": {
+      "DejaVuSansMono-Bold.ttf": "2964f6dac8e6e9d7",
+      "DejaVuSansMono.ttf": "0f5db4f1749979d9",
+      "FreeMonoBold.ttf": "30b4b98748839431",
+      "NimbusMonoPS-Bold.otf": "f036d05d2168c7f7"
+    },
+    "generator_version": "1.0",
+    "name": "gr_synth_test",
+    "receipts": 100,
+    "reference_date": "2026-12-01",
+    "samples": 400,
+    "scored_fields": [
+      "merchant_name",
+      "merchant_vat_id",
+      "issue_date",
+      "issue_time",
+      "items",
+      "vat_breakdown",
+      "net_total",
+      "vat_total",
+      "total",
+      "payment_method",
+      "mydata_mark"
+    ],
+    "seed": 2000,
+    "severities": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "task": "receipt_kie"
+  },
+  "predictor": {
+    "name": "tesseract_lines",
+    "segmenter": "projection-v1",
+    "recogniser": {
+      "name": "tesseract_line",
+      "engine": "tesseract 5.3.0",
+      "langs": "ell+eng",
+      "psm": 7,
+      "oem": 1,
+      "dpi": 300,
+      "tessdata": "v1-android/app/src/main/assets/tessdata",
+      "models": {
+        "ell.traineddata": "288b4ea00bab450c",
+        "eng.traineddata": "8280aed0782fe272"
+      }
+    }
+  },
+  "params": {
+    "limit": null,
+    "workers": 4
+  },
+  "environment": {
+    "python": "3.11.2",
+    "platform": "Linux-6.1.0-59-amd64-x86_64-with-glibc2.36"
+  }
+}

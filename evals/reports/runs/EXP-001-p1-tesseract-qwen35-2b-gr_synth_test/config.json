@@ -1,0 +1,112 @@
+{
+  "run_id": "EXP-001-p1-tesseract-qwen35-2b-gr_synth_test",
+  "created_utc": "2026-12-23T19:24:26+00:00",
+  "git": {
+    "commit": "e5e1fcb01602d96c9cd9d3ae17fd78389a245e9b",
+    "dirty": false
+  },
+  "dataset": {
+    "currency": "EUR",
+    "fonts": {
+      "DejaVuSansMono-Bold.ttf": "2964f6dac8e6e9d7",
+      "DejaVuSansMono.ttf": "0f5db4f1749979d9",
+      "FreeMonoBold.ttf": "30b4b98748839431",
+      "NimbusMonoPS-Bold.otf": "f036d05d2168c7f7"
+    },
+    "generator_version": "1.0",
+    "name": "gr_synth_test",
+    "receipts": 100,
+    "reference_date": "2026-12-01",
+    "samples": 400,
+    "scored_fields": [
+      "merchant_name",
+      "merchant_vat_id",
+      "issue_date",
+      "issue_time",
+      "items",
+      "vat_breakdown",
+      "net_total",
+      "vat_total",
+      "total",
+      "payment_method",
+      "mydata_mark"
+    ],
+    "seed": 2000,
+    "severities": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "task": "receipt_kie"
+  },
+  "predictor": {
+    "name": "ocr_llm[tesseract]",
+    "prompt_version": "extract-v1",
+    "guided_json": true,
+    "ocr": {
+      "name": "tesseract",
+      "cached_from_runs": [
+        "EXP-001-ocr-tesseract-gr_synth_dev",
+        "EXP-001-ocr-tesseract-gr_synth_test",
+        "EXP-001-ocr-tesseract-sroie",
+        "EXP-001-ocr-tesseract-cord"
+      ],
+      "engine": {
+        "name": "tesseract",
+        "engine": "tesseract 5.3.0",
+        "langs": "ell+eng",
+        "psm": 3,
+        "oem": 1,
+        "dpi": 300,
+        "tessdata": "v1-android/app/src/main/assets/tessdata",
+        "models": {
+          "ell.traineddata": "288b4ea00bab450c",
+          "eng.traineddata": "8280aed0782fe272"
+        }
+      }
+    },
+    "llm": {
+      "client": "openai-compatible",
+      "base_url": "http://127.0.0.1:8001/v1",
+      "model": "qwen35-2b-text",
+      "revision": "1dce6b2185f80493552999bc739e923db9f73240",
+      "temperature": 0.0,
+      "seed": 0,
+      "max_tokens": 2048,
+      "timeout_s": 300.0,
+      "retries": 2,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "guided_json": true,
+      "server": {
+        "version": "0.35.0",
+        "models": [
+          {
+            "id": "qwen35-2b-text",
+            "max_model_len": 6144
+          }
+        ]
+      }
+    }
+  },
+  "params": {
+    "limit": null,
+    "workers": 4
+  },
+  "environment": {
+    "python": "3.11.2",
+    "platform": "Linux-6.1.0-59-amd64-x86_64-with-glibc2.36",
+    "hardware": {
+      "cpu": "12th Gen Intel(R) Core(TM) i7-12700K",
+      "cpu_count": 20,
+      "ram_gb": 15.4,
+      "gpu": {
+        "name": "NVIDIA GeForce RTX 3070 Ti",
+        "driver": "595.112.13",
+        "memory": "8192 MiB"
+      }
+    }
+  }
+}
