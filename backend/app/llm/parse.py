@@ -120,7 +120,37 @@ def coerce(data: dict[str, Any], repairs: list[str]) -> dict[str, Any]:
     return out
 
 
-def parse_extraction(text: str) -> Parsed:
+LIST_KEYS = ("items", "vat_breakdown")
+MAX_SALVAGE_ROUNDS = 5
+
+
+def _drop_invalid(data: dict[str, Any], exc: ValidationError, repairs: list[str]) -> bool:
+    """Null each top-level field the schema rejected (a list keeps its valid rows). False if nothing to drop."""
+    rows: dict[str, set[int]] = {}
+    fields: set[str] = set()
+    for err in exc.errors():
+        loc = err["loc"]
+        if not loc or not isinstance(loc[0], str) or loc[0] not in data:
+            continue
+        if loc[0] in LIST_KEYS and len(loc) > 1 and isinstance(loc[1], int):
+            rows.setdefault(loc[0], set()).add(loc[1])
+        else:
+            fields.add(loc[0])
+    for k in sorted(fields):
+        data[k] = [] if k in LIST_KEYS else None
+        repairs.append(f"dropped invalid {k}")
+    for k, bad in sorted(rows.items()):
+        if k in fields or not isinstance(data.get(k), list):
+            continue
+        data[k] = [row for i, row in enumerate(data[k]) if i not in bad]
+        repairs.append(f"dropped {len(bad)} invalid {k} row(s)")
+    return bool(fields or rows)
+
+
+def parse_extraction(text: str, *, salvage: bool = False) -> Parsed:
+    """`salvage`: when some fields are invalid (a date with month 13), keep the receipt with those fields
+    empty instead of rejecting all of it. An emptied critical field has no confidence, so the receipt goes
+    to review; every dropped field is listed in `repairs`."""
     if not text.strip():
         return Parsed(None, "empty output")
     try:
@@ -131,9 +161,13 @@ def parse_extraction(text: str) -> Parsed:
         return Parsed(None, f"expected a JSON object, got {type(data).__name__}")
     repairs: list[str] = []
     data = coerce(data, repairs)
-    try:
-        return Parsed(ReceiptExtraction.model_validate(data), None, repairs)
-    except ValidationError as exc:
-        first = exc.errors()[0]
-        where = ".".join(str(p) for p in first["loc"])
-        return Parsed(None, f"schema: {where}: {first['msg']} ({exc.error_count()} errors)", repairs)
+    for _ in range(MAX_SALVAGE_ROUNDS if salvage else 1):
+        try:
+            return Parsed(ReceiptExtraction.model_validate(data), None, repairs)
+        except ValidationError as exc:
+            last = exc
+            if not salvage or not _drop_invalid(data, exc, repairs):
+                break
+    first = last.errors()[0]
+    where = ".".join(str(p) for p in first["loc"])
+    return Parsed(None, f"schema: {where}: {first['msg']} ({last.error_count()} errors)", repairs)
