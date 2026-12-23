@@ -152,7 +152,7 @@ def test_ocr_llm_picks_engine_by_name():
 
 def test_all_ocr_engines_are_registered():
     assert {"tesseract", "tesseract_line", "tesseract_lines", "greek_ocr", "greek_ocr_x1",
-            "paddle_vl"} <= set(OCR_ENGINES)
+            "paddle_vl", "ppocr_el"} <= set(OCR_ENGINES)
 
 
 def test_greek_ocr_release_is_downloaded_as_real_files(monkeypatch, tmp_path):
@@ -166,3 +166,27 @@ def test_greek_ocr_release_is_downloaded_as_real_files(monkeypatch, tmp_path):
     d = GreekOcrEngine(model_dir=None)._release_dir()
     assert calls["local_dir"] == tmp_path / line_engines.GREEK_OCR_REVISION
     assert calls["revision"] == line_engines.GREEK_OCR_REVISION and d == calls["local_dir"] / "x2"
+
+
+def test_ppocr_regions_are_joined_into_printed_lines():
+    """PP-OCR finds regions; one receipt line can be two (name left, amount right)."""
+    from app.pipeline.ocr.ppocr import group_lines
+
+    def box(x0, y0, x1, y1):
+        return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+    boxes = [box(400, 102, 470, 128), box(10, 100, 200, 126),   # one line, given right to left
+             box(10, 140, 150, 166),                              # the next line
+             box(12, 60, 220, 86)]                                # a line above, given last
+    lines = group_lines(boxes, ["14,64 Γ", "ΚΡΑΣΙ ΧΥΜΑ", "ΦΡΑΠΕ", "ΑΠΟΔΕΙΞΗ"], [0.9, 0.8, 0.95, 0.99])
+    assert [t for t, _ in lines] == ["ΑΠΟΔΕΙΞΗ", "ΚΡΑΣΙ ΧΥΜΑ 14,64 Γ", "ΦΡΑΠΕ"]
+    assert lines[1][1] == pytest.approx(0.85)
+
+
+def test_ppocr_keys_come_from_the_official_inference_yml(tmp_path):
+    from app.pipeline.ocr.ppocr import write_keys
+
+    yml = tmp_path / "inference.yml"
+    yml.write_text("PostProcess:\n  name: CTCLabelDecode\n  character_dict:\n  - 'Α'\n  - 'Ω'\n  - '%'\n",
+                   encoding="utf-8")
+    assert write_keys(yml, tmp_path / "keys.txt").read_text(encoding="utf-8") == "Α\nΩ\n%\n"

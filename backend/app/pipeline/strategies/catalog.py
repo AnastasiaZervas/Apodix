@@ -105,6 +105,14 @@ def _paddle_vl(**kwargs: Any):
     return PaddleVlOcrEngine(**kwargs)
 
 
+@register_ocr("ppocr_el")
+def _ppocr_el(**kwargs: Any):
+    """PP-OCRv5 with the official Greek recogniser, through RapidOCR on ONNX Runtime (GPU by default)."""
+    from app.pipeline.ocr.ppocr import PpOcrEngine
+
+    return PpOcrEngine(**kwargs)
+
+
 @register_ocr("cached")
 def _cached(**kwargs: Any):
     """Transcripts replayed from earlier OCR runs (runs=[run ids]), matched by image hash."""

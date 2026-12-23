@@ -107,6 +107,20 @@ def first_error(rid: str, root: Path | None = None) -> str:
     return (crashed or errors or [{"error": "unknown"}])[0]["error"]
 
 
+def local_peaks() -> dict[str, Any]:
+    """A stage that uses the GPU from this process (no server): its peak RAM and the GPU memory in use."""
+    import resource
+
+    ram_peak = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024**2, 2)  # ru_maxrss is in KiB
+    out: dict[str, Any] = {"profile": None, "ram_peak_gb": ram_peak, "ram_limit_gb": None, "gpu_used_gb": None}
+    try:
+        total, free = serve.gpu_memory_gb()
+        out["gpu_used_gb"] = round(total - free, 2)
+    except SystemExit:
+        pass
+    return out
+
+
 def needs(stage: dict[str, Any]) -> list[str]:
     """The stage ids this stage reads through "@stage" references (e.g. cached OCR transcripts)."""
     return re.findall(r'"@([\w.-]+)"', json.dumps(stage.get("params") or {}))
@@ -140,7 +154,8 @@ def main(argv: list[str] | None = None) -> int:
         todo = [d for d in datasets if args.force or not done(run_id(exp, sid, d, args.smoke))]
         workers = int(stage.get("workers", m.get("workers", 1)))
         print(f"\n== {sid}: {stage['strategy']}"
-              f"{' on ' + stage['serve'] if stage.get('serve') else ' (CPU)'}, datasets {todo or 'all done'}",
+              f"{' on ' + stage['serve'] if stage.get('serve') else ' (' + stage.get('runs_on', 'CPU') + ')'}, "
+              f"datasets {todo or 'all done'}",
               file=sys.stderr)
         if args.dry_run:
             print(json.dumps({"stage": sid, "serve": stage.get("serve"), "strategy": stage["strategy"],
@@ -172,8 +187,9 @@ def main(argv: list[str] | None = None) -> int:
                     oom = " The server ran out of its RAM limit." if oom else ""
                     raise RuntimeError(f"{rid}: the code crashed on too many samples; "
                                        f"first error: {first_error(rid)}.{oom}")
-            if stage.get("serve"):  # measured, not estimated: the numbers the RAM limits and the ADR use
-                peaks = {"profile": stage["serve"], **serve.resource_peaks()}
+            if stage.get("serve") or stage.get("runs_on") == "GPU":  # measured, not estimated
+                peaks = ({"profile": stage["serve"], **serve.resource_peaks()} if stage.get("serve")
+                         else local_peaks())
                 print(f"   server used: RAM peak {peaks['ram_peak_gb']} GB of {peaks['ram_limit_gb']} GB, "
                       f"GPU {peaks['gpu_used_gb']} GB", file=sys.stderr)
                 for d in todo:

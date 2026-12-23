@@ -7,3 +7,9 @@ safetensors>=0.7
 huggingface_hub>=0.34
 # Pinned to the commit the model release v0.11 was checked against (app/pipeline/ocr/line_engines.py).
 greek-ocr-toolkit[readers] @ git+https://github.com/fffoivos/greek-ocr-toolkit@4716dd244c7f05deb22b220beab3cb15ee079ec2
+# PP-OCRv5 with the official Greek recogniser (OCR engine ppocr_el), on the GPU through ONNX Runtime.
+# onnxruntime-gpu 1.32 is built for CUDA 13 (driver R580+); its [cuda,cudnn] extras put the CUDA and cuDNN
+# libraries into the venv, nothing is installed system-wide. It replaces the CPU-only onnxruntime package:
+#   pip uninstall -y onnxruntime   (the two cannot be installed together; onnxruntime-gpu also runs on the CPU)
+onnxruntime-gpu[cuda,cudnn]==1.32.0
+rapidocr==3.10.1
