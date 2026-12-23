@@ -1,13 +1,14 @@
 import base64
 import io
 import json
+import re
 
 import httpx
 import pytest
 from app.llm import FakeLlmClient, LlmConfig, OpenAICompatClient
 from app.llm.images import prepare_image
 from app.llm.parse import parse_extraction
-from app.llm.prompts import fence_ocr_text, guided_schema, image_messages, ocr_messages, system_prompt
+from app.llm.prompts import PROMPTS, fence_ocr_text, guided_schema, image_messages, ocr_messages, system_prompt
 from app.schemas import ReceiptExtraction
 from PIL import Image
 
@@ -53,6 +54,28 @@ def test_parse_failures_are_reported(text, error):
         assert p.extraction is None and p.error.startswith(error)
 
 
+def test_salvage_keeps_a_receipt_whose_invalid_fields_can_be_emptied():
+    """EXP-001: one date with month 13 threw away a receipt whose total and merchant were right."""
+    text = json.dumps({"merchant_name": "ΑΒ", "issue_date": "2026-13-09", "total": 12.5,
+                       "items": [{"name": "a", "total": 1.0}, {"name": "b", "total": "zz"}]})
+    assert parse_extraction(text).extraction is None  # default: unchanged, the whole receipt is invalid
+    r = parse_extraction(text, salvage=True)
+    assert r.error is None and r.extraction.total == 12.5 and r.extraction.issue_date is None
+    assert [i.name for i in r.extraction.items] == ["a"]
+    assert r.repairs[-2:] == ["dropped invalid issue_date", "dropped 1 invalid items row(s)"]
+    assert parse_extraction("{not json", salvage=True).extraction is None  # only schema errors are salvaged
+
+
+def test_a_salvaged_critical_field_sends_the_receipt_to_review():
+    from app.pipeline.confidence import assess
+
+    text = "ΑΒ ΒΑΣΙΛΟΠΟΥΛΟΣ\nΑΦΜ 094014201\n13-09-2026\nΣΥΝΟΛΟ 12,50"
+    r = parse_extraction(json.dumps({"merchant_name": "ΑΒ ΒΑΣΙΛΟΠΟΥΛΟΣ", "merchant_vat_id": "094014201",
+                                     "issue_date": "2026-13-09", "total": 12.5}), salvage=True)
+    report = assess(r.extraction, ocr_text=text)
+    assert report.needs_review and "issue_date" in report.review_fields
+
+
 def test_invalid_vat_id_becomes_null():
     assert parse_extraction('{"merchant_vat_id": "12345"}').extraction.merchant_vat_id is None
 
@@ -72,6 +95,35 @@ def test_guided_schema_accepts_gold_and_keeps_fields(good_receipt):
     assert "format" not in date_opt and date_opt["pattern"]
     jsonschema = pytest.importorskip("jsonschema")
     jsonschema.validate(json.loads(good_receipt.model_dump_json()), s)
+
+
+@pytest.mark.parametrize("version", sorted(PROMPTS))
+def test_every_prompt_version_lists_every_field_in_the_order_it_decodes(version, good_receipt):
+    skeleton = json.loads(system_prompt(version).split("Output keys and types:\n", 1)[1])
+    s = guided_schema(version)
+    assert set(skeleton) == set(ReceiptExtraction.model_fields) == set(s["properties"])
+    assert list(skeleton) == list(s["properties"])  # what the prompt shows is what the grammar enforces
+    jsonschema = pytest.importorskip("jsonschema")
+    jsonschema.validate(json.loads(good_receipt.model_dump_json()), s)
+
+
+def test_v2_writes_the_total_before_anything_it_could_be_computed_from():
+    """EXP-001: decoded right after net_total and vat_total, the total of the 2B model was their sum."""
+    order = list(guided_schema("extract-v2")["properties"])
+    assert all(order.index("total") < order.index(k) for k in ("net_total", "vat_total", "vat_breakdown", "items"))
+    assert list(guided_schema()["properties"]) == list(ReceiptExtraction.model_fields)  # v1 unchanged
+
+
+def test_v2_changes_only_the_date_and_total_rules():
+    def rules(version):
+        return {ln.split(".", 1)[0]: ln for ln in system_prompt(version).splitlines() if re.match(r"\d+\. ", ln)}
+
+    v1, v2 = rules("extract-v1"), rules("extract-v2")
+    assert v1.keys() == v2.keys()
+    assert [n for n in v1 if v1[n] != v2[n]] == ["3", "9"]
+    assert "day first" in v2["3"] and "Never compute it" in v2["9"]
+    with pytest.raises(KeyError):
+        system_prompt("extract-v9")
 
 
 def test_ocr_text_cannot_escape_its_fence():

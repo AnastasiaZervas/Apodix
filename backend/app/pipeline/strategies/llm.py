@@ -30,13 +30,17 @@ def run_extraction(
     chat_template_kwargs: dict[str, Any] | None = None,
     usage: dict[str, Any] | None = None,
     ocr_text: str | None = None,
+    prompt: str = PROMPT_VERSION,
+    salvage: bool = False,
 ) -> ExtractionResult:
-    """One model call, parsed. Transport errors propagate: the runner records them as failed samples."""
+    """One model call, parsed. Transport errors propagate: the runner records them as failed samples.
+    `prompt` names the version whose field order the grammar enforces; `salvage` keeps a receipt whose
+    invalid fields can be emptied (see `parse_extraction`)."""
     t0 = time.perf_counter()
-    resp = client.chat(messages, json_schema=guided_schema() if guided else None,
+    resp = client.chat(messages, json_schema=guided_schema(prompt) if guided else None,
                        chat_template_kwargs=chat_template_kwargs)
     llm_s = time.perf_counter() - t0
-    parsed = parse_extraction(resp.text)
+    parsed = parse_extraction(resp.text, salvage=salvage)
     error = parsed.error
     if resp.finish_reason == "length":
         error = f"{error or 'output'} (cut off at max_tokens)"

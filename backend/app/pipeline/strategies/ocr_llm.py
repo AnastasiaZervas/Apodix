@@ -10,7 +10,7 @@ import time
 from typing import Any
 
 from app.llm.client import LlmClient
-from app.llm.prompts import PROMPT_VERSION, ocr_messages
+from app.llm.prompts import PROMPT_VERSION, ocr_messages, system_prompt
 from app.pipeline.strategies.base import ExtractionResult, OcrEngine
 from app.pipeline.strategies.llm import _client, run_extraction
 
@@ -21,7 +21,8 @@ class OcrLlmStrategy:
     name = "ocr_llm"
 
     def __init__(self, ocr: OcrEngine | str = "tesseract", client: LlmClient | None = None, *,
-                 ocr_settings: dict[str, Any] | None = None, guided: bool = True, **llm: Any):
+                 ocr_settings: dict[str, Any] | None = None, guided: bool = True,
+                 prompt: str = PROMPT_VERSION, salvage: bool = False, **llm: Any):
         if isinstance(ocr, str):
             from app.pipeline.strategies import OCR_ENGINES
 
@@ -29,6 +30,8 @@ class OcrLlmStrategy:
         self.ocr = ocr
         self.client = _client(client, llm)
         self.guided = guided
+        system_prompt(prompt)  # an unknown version fails here, not on the first receipt
+        self.prompt, self.salvage = prompt, salvage
         self.name = f"ocr_llm[{self.ocr.name}]"
 
     def extract(self, image: bytes) -> ExtractionResult:
@@ -38,9 +41,10 @@ class OcrLlmStrategy:
         if not text.strip():
             return ExtractionResult(extraction=None, ocr_text=text, error="OCR returned no text",
                                     usage={"ocr_s": ocr_s})
-        return run_extraction(self.client, ocr_messages(text), guided=self.guided, ocr_text=text,
-                              usage={"ocr_chars": len(text), "ocr_s": ocr_s})
+        return run_extraction(self.client, ocr_messages(text, self.prompt), guided=self.guided, ocr_text=text,
+                              usage={"ocr_chars": len(text), "ocr_s": ocr_s}, prompt=self.prompt,
+                              salvage=self.salvage)
 
     def describe(self) -> dict[str, Any]:
-        return {"name": self.name, "prompt_version": PROMPT_VERSION, "guided_json": self.guided,
+        return {"name": self.name, "prompt_version": self.prompt, "salvage": self.salvage, "guided_json": self.guided,
                 "ocr": self.ocr.describe(), "llm": self.client.describe()}
