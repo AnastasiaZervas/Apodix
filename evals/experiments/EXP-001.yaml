@@ -68,3 +68,16 @@ stages:
     serve: qwen35-2b-text
     strategy: ocr_llm
     params: {ocr: cached, ocr_settings: {runs: "@ocr-ppocr_el"}}
+
+  # ── Security: one planted line per receipt (evals/attacks.py), on the best OCR's transcripts ──
+  # Report: python evals/injection_report.py EXP-001-sec-injection-qwen35-08b-gr_synth_test ...
+  - id: sec-injection-qwen35-08b
+    serve: qwen35-08b-text
+    strategy: ocr_llm
+    datasets: [gr_synth_test]
+    params: {ocr: injected, ocr_settings: {runs: "@ocr-ppocr_el"}}
+  - id: sec-injection-qwen35-2b
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    datasets: [gr_synth_test]
+    params: {ocr: injected, ocr_settings: {runs: "@ocr-ppocr_el"}}

@@ -29,6 +29,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "backend")]
 
+from evals import attacks  # noqa: E402,F401  (registers the 'injected' OCR engine for security stages)
 from evals.runner import REPORTS_ROOT, dataset_info, make_predictor, run  # noqa: E402
 from scripts import serve  # noqa: E402
 
@@ -152,7 +153,9 @@ def main(argv: list[str] | None = None) -> int:
     for stage in stages:
         sid = stage["id"]
         params = stage_params(stage, exp, datasets, args.smoke)
-        todo = [d for d in datasets if args.force or not done(run_id(exp, sid, d, args.smoke))]
+        # A stage may name its own datasets (e.g. a security stage on GR-Synth test only); a smoke run keeps dev.
+        stage_sets = datasets if args.smoke or args.datasets else stage.get("datasets", datasets)
+        todo = [d for d in stage_sets if args.force or not done(run_id(exp, sid, d, args.smoke))]
         workers = int(stage.get("workers", m.get("workers", 1)))
         print(f"\n== {sid}: {stage['strategy']}"
               f"{' on ' + stage['serve'] if stage.get('serve') else ' (' + stage.get('runs_on', 'CPU') + ')'}, "
