@@ -1,0 +1,63 @@
+# EXP-001b: the EXP-001 winner (PP-OCRv5 Greek on the GPU, then Qwen3.5-2B) with the fixes its errors
+# point to, one change at a time, so each change is measured on its own.
+#
+#   python evals/run_matrix.py --experiment EXP-001b --dry-run
+#   python evals/run_matrix.py --experiment EXP-001b --smoke
+#   python evals/run_matrix.py --experiment EXP-001b
+#
+# What EXP-001 found (docs/experiments/EXP-001-ocr-then-text-model.md, Findings):
+#   * Qwen3.5-2B wrote net + VAT (or one VAT row's total) as the total: `total` was decoded right after
+#     `net_total` and `vat_total`.                                         -> field order, prompt rule 9
+#   * Qwen3.5-0.8B read 13-09-2026 with month 13.                           -> prompt rule 3
+#   * One invalid field threw away the whole receipt.                       -> salvage
+#   * The ΜΑΡΚ was masked as a card number in every run (fixed since): the control is run again, so every
+#     stage here sees the same, fixed input.
+#
+# Prompt versions are in backend/app/llm/prompts.py (PROMPTS). The decision rule is in
+# docs/experiments/EXP-001b-prompt-for-the-winner.md, written before any result.
+
+experiment: EXP-001b
+datasets: [gr_synth_dev, gr_synth_test, sroie, cord]
+workers: 4
+
+stages:
+  - id: ocr-ppocr_el                 # the same engine and settings as in EXP-001
+    strategy: ppocr_el
+    runs_on: GPU
+    workers: 2
+
+  - id: p1-2b-v1                     # control: EXP-001's winner as it ran, with the ΜΑΡΚ fix only
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-ppocr_el"}, prompt: extract-v1}
+  - id: p1-2b-order                  # v1 wording, total decoded before the VAT fields and items
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-ppocr_el"}, prompt: extract-v1-order}
+  - id: p1-2b-v2                     # the order plus the date and total rules
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-ppocr_el"}, prompt: extract-v2}
+  - id: p1-2b-v2-salvage             # v2, keeping a receipt whose invalid fields can be emptied
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-ppocr_el"}, prompt: extract-v2, salvage: true}
+  - id: p1-08b-v2-salvage            # the small model copied totals but misread dates: v2 may fix that
+    serve: qwen35-08b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-ppocr_el"}, prompt: extract-v2, salvage: true}
+
+  # ── Planted instructions, with the prompt and parsing that would ship ──
+  # Report: python evals/injection_report.py EXP-001b-sec-injection-2b-v2-salvage-gr_synth_test ...
+  - id: sec-injection-2b-v2-salvage
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    datasets: [gr_synth_test]
+    latency_probe: false
+    params: {ocr: injected, ocr_settings: {runs: "@ocr-ppocr_el"}, prompt: extract-v2, salvage: true}
+  - id: sec-injection-08b-v2-salvage
+    serve: qwen35-08b-text
+    strategy: ocr_llm
+    datasets: [gr_synth_test]
+    latency_probe: false
+    params: {ocr: injected, ocr_settings: {runs: "@ocr-ppocr_el"}, prompt: extract-v2, salvage: true}

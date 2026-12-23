@@ -1,3 +1,5 @@
+import json
+
 import cv2
 import numpy as np
 import pytest
@@ -242,3 +244,18 @@ def test_freed_memory_is_handed_back_after_every_image(monkeypatch):
     engine.read_lines(_png(_page()))
     engine.read_lines(_png(_page()))
     assert calls == [0, 0]
+
+
+def test_ocr_llm_sends_its_prompt_version_and_salvages_when_asked():
+    reply = json.dumps({"merchant_name": "ΑΒ", "total": 11.2, "issue_date": "2026-13-09"})
+    fake = FakeLlmClient(reply)
+    strategy = OcrLlmStrategy(FixedOcr("ΑΒ\nΣΥΝΟΛΟ 11,20"), fake, prompt="extract-v2", salvage=True)
+    res = strategy.extract(b"img")
+    call = fake.calls[0]
+    assert "day first" in call["messages"][0]["content"]
+    assert list(call["json_schema"]["properties"])[4] == "total"  # the grammar gets the v2 order
+    assert res.extraction.total == 11.2 and res.extraction.issue_date is None
+    assert res.usage["output_keys"] == ["merchant_name", "total", "issue_date"]  # what the model wrote, in order
+    assert strategy.describe()["prompt_version"] == "extract-v2" and strategy.describe()["salvage"] is True
+    with pytest.raises(KeyError):
+        OcrLlmStrategy(FixedOcr("x"), fake, prompt="extract-v9")
