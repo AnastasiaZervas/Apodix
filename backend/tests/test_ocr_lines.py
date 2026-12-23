@@ -230,3 +230,15 @@ def test_implausibly_wide_strips_are_not_sent_to_the_recogniser(monkeypatch):
     sent = [s for b in fake.batches for s in b]
     assert all(s.shape[1] <= 300 for s in sent)
     assert len(lines) == len(LINES)  # skipped strips keep their place, as empty lines
+
+
+def test_freed_memory_is_handed_back_after_every_image(monkeypatch):
+    """Each batch has its own width; glibc kept the freed buffers and a run grew ~20 MB a receipt."""
+    from app.pipeline.ocr import line_engines
+
+    calls = []
+    monkeypatch.setattr(line_engines, "_MALLOC_TRIM", lambda pad: calls.append(pad))
+    engine = GreekOcrEngine(recognizer=FakeRecognizer())
+    engine.read_lines(_png(_page()))
+    engine.read_lines(_png(_page()))
+    assert calls == [0, 0]
