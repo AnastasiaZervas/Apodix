@@ -6,6 +6,7 @@ experiment matrix can cross every OCR engine with every text model without new c
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from app.llm.client import LlmClient
@@ -31,11 +32,14 @@ class OcrLlmStrategy:
         self.name = f"ocr_llm[{self.ocr.name}]"
 
     def extract(self, image: bytes) -> ExtractionResult:
+        t0 = time.perf_counter()
         text = self.ocr.read(image)
+        ocr_s = round(time.perf_counter() - t0, 4)  # near zero for cached transcripts: see the latency probe
         if not text.strip():
-            return ExtractionResult(extraction=None, ocr_text=text, error="OCR returned no text")
+            return ExtractionResult(extraction=None, ocr_text=text, error="OCR returned no text",
+                                    usage={"ocr_s": ocr_s})
         return run_extraction(self.client, ocr_messages(text), guided=self.guided, ocr_text=text,
-                              usage={"ocr_chars": len(text)})
+                              usage={"ocr_chars": len(text), "ocr_s": ocr_s})
 
     def describe(self) -> dict[str, Any]:
         return {"name": self.name, "prompt_version": PROMPT_VERSION, "guided_json": self.guided,

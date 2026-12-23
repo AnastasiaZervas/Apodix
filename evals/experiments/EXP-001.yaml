@@ -34,6 +34,10 @@ stages:
     strategy: ppocr_el             # PP-OCRv5 mobile detector (1,600 px) + official Greek recogniser, GPU
     runs_on: GPU                   # in this process, no server: its GPU and RAM use go to serving.json too
     workers: 2                     # one GPU session, shared
+  - id: ocr-ppocr_el_cpu           # the same engine on the CPU: speed per device (same transcripts)
+    strategy: ppocr_el
+    params: {device: cpu}
+    workers: 4
 
   # ── OCR transcript -> text model ─────────────────────────────────────────────
   - id: p1-tesseract-qwen35-08b
@@ -75,9 +79,19 @@ stages:
     serve: qwen35-08b-text
     strategy: ocr_llm
     datasets: [gr_synth_test]
+    latency_probe: false           # an attack measurement, not a speed one
     params: {ocr: injected, ocr_settings: {runs: "@ocr-ppocr_el"}}
   - id: sec-injection-qwen35-2b
     serve: qwen35-2b-text
     strategy: ocr_llm
     datasets: [gr_synth_test]
+    latency_probe: false           # an attack measurement, not a speed one
     params: {ocr: injected, ocr_settings: {runs: "@ocr-ppocr_el"}}
+
+  # ── Speed per device: greek_ocr on the GPU (same transcripts as on the CPU). Last on purpose:
+  # torch keeps its CUDA context until the process ends, which would shrink the vLLM servers above.
+  - id: ocr-greek_ocr_gpu
+    strategy: greek_ocr
+    runs_on: GPU
+    params: {device: cuda}
+    workers: 2

@@ -230,7 +230,14 @@ def run(
     data_root: Path = DATA_ROOT,
     reports_root: Path | None = REPORTS_ROOT,
     resamples: int = 2000,
+    ids: Sequence[str] | None = None,
+    warmup: int = 0,
 ) -> RunResult:
+    """Run `predictor` on `dataset` and score it.
+
+    `ids` restricts the run to those samples, in that order (the latency probe's fixed subset).
+    `warmup` predictions on the first samples are made before timing starts and are discarded:
+    the first calls load models, compile kernels and fill caches, and are not what a user waits for."""
     info = dataset_info(dataset, data_root)
     task = info.get("task", "receipt_kie")
     if isinstance(predictor, OcrPredictor) and task == "receipt_kie":
@@ -238,11 +245,19 @@ def run(
     elif task != predictor.task:
         raise ValueError(f"{predictor.name} is a {predictor.task} predictor but {dataset} is a {task} dataset")
     samples = load(dataset, data_root=data_root, limit=limit)
+    if ids is not None:
+        by_id = {s.id: s for s in samples}
+        missing = [i for i in ids if i not in by_id]
+        if missing:
+            raise KeyError(f"{dataset} has no samples {missing[:5]}")
+        samples = [by_id[i] for i in ids]
     if task == "ocr_page" and not all("text" in s.meta for s in samples):
         task = "ocr_transcribe"  # public datasets: no printed text to score against; transcripts are kept for reuse
     fields: list[str] = info["scored_fields"]
 
     workers = safe_workers(workers)
+    for s in samples[:warmup]:
+        _timed(predictor, s)  # not kept: model loading and first-call costs stay out of the timings
     t0 = time.perf_counter()
     with ThreadPoolExecutor(max_workers=workers) as pool:
         predictions = list(pool.map(lambda s: _timed(predictor, s), samples))
@@ -271,7 +286,7 @@ def run(
                             returned=returned, resamples=resamples)
         if cal is not None:
             summary["calibration"] = cal
-    summary["latency_s"] = latency(predictions, wall)
+    summary["latency_s"] = latency(predictions, wall) | {"concurrency": workers, "warmup": warmup}
     summary["errors"] = sum(p.error is not None for p in predictions)  # every unanswered sample, scored as wrong
     summary["crashes"] = sum(p.crashed for p in predictions)  # of those, the ones where the code raised
 
@@ -337,6 +352,47 @@ def summarize_ocr_page(samples: Sequence[Sample], preds: Sequence[Prediction], r
             "cer_folded": with_ci(m.content_page), "groups": {g: sum(1 for r in pairs if r[0] == g) for g in groups}}
 
 
+def latency_stats(seconds: Sequence[float], *, resamples: int = 2000, seed: int = 0) -> dict[str, Any]:
+    """p50 and p95 with 95 % bootstrap intervals: a latency claim with its uncertainty."""
+    import numpy as np
+
+    x = np.asarray(sorted(seconds), dtype=float)
+    if x.size == 0:
+        return {"n": 0}
+    rng = np.random.default_rng(seed)
+    boot = rng.choice(x, size=(resamples, x.size), replace=True)
+    out: dict[str, Any] = {"n": int(x.size), "mean": float(x.mean())}
+    for name, q in (("p50", 50), ("p95", 95)):
+        qs = np.percentile(boot, q, axis=1)
+        out[name] = float(np.percentile(x, q))
+        out[f"{name}_ci"] = [float(np.percentile(qs, 2.5)), float(np.percentile(qs, 97.5))]
+    return out
+
+
+def hardware() -> dict[str, Any]:
+    """What the timings were measured on. Best effort: a field that cannot be read is None."""
+    def first(path: str, key: str) -> str | None:
+        try:
+            for line in Path(path).read_text().splitlines():
+                if line.startswith(key):
+                    return line.split(":", 1)[1].strip()
+        except OSError:
+            pass
+        return None
+
+    gpu = None
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=name,driver_version,memory.total", "--format=csv,noheader"],
+                             capture_output=True, text=True, timeout=10, check=True).stdout.strip().splitlines()
+        name, driver, mem = (f.strip() for f in out[0].split(","))
+        gpu = {"name": name, "driver": driver, "memory": mem}
+    except (OSError, subprocess.SubprocessError, IndexError, ValueError):
+        pass
+    ram_kb = first("/proc/meminfo", "MemTotal")
+    return {"cpu": first("/proc/cpuinfo", "model name"), "cpu_count": os.cpu_count(),
+            "ram_gb": round(int(ram_kb.split()[0]) / 1024**2, 1) if ram_kb else None, "gpu": gpu}
+
+
 def latency(preds: Sequence[Prediction], wall: float) -> dict[str, float]:
     lat = sorted(p.latency_s for p in preds)
     if not lat:
@@ -397,7 +453,7 @@ def write_report(result: RunResult, info: dict, predictor: Predictor, reports_ro
         "dataset": info,
         "predictor": predictor.describe(),
         "params": params,
-        "environment": {"python": platform.python_version(), "platform": platform.platform()},
+        "environment": {"python": platform.python_version(), "platform": platform.platform(), "hardware": hardware()},
     }
     (out / "config.json").write_text(json.dumps(_jsonable(config), ensure_ascii=False, indent=2) + "\n",
                                      encoding="utf-8")

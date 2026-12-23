@@ -28,4 +28,34 @@ flowchart LR
 
 **The constraint behind every candidate list.** In production the extraction model and the embedding model used by the assistant's search share one RTX 3070 Ti (8 GB, about 7.5 GB usable) with room for three concurrent users. A model that does not fit next to the embedding model is not tested. Until phase B picks the embedding model, phase A budgets with the larger candidate (Qwen3-Embedding-0.6B, about 2.1 GB), so a phase A winner fits whichever embedding wins. The memory budget per model is in [`docker/vllm/profiles.yaml`](../../docker/vllm/profiles.yaml).
 
+## Measurement protocol (every experiment)
+
+Accuracy and speed are measured the same way in every experiment, by the same harness, so numbers from
+different experiments can be compared.
+
+**Accuracy.** Every field of every receipt is scored against the ground truth. The primary metric is the
+share of receipts with every critical field correct (merchant, ΑΦΜ, date, total). Every number carries a
+95 % bootstrap interval (2,000 resamples); on GR-Synth the four degradation levels of a receipt are
+resampled together. Decisions are made on GR-Synth test; GR-Synth dev is for checks only.
+
+**Speed.** Two regimes, because they answer different questions:
+
+| | One user (latency) | Capacity (throughput) |
+|---|---|---|
+| Question | How long does one person wait for one receipt? | How many receipts per second can the machine take? |
+| Receipts | A fixed probe: the same 40 GR-Synth test receipts in every stage (the first 10 of each degradation level, by id) | Every receipt of every dataset |
+| Concurrency | One request at a time, nothing else running | The stage's workers (4 for model stages) |
+| Warm-up | 3 receipts first, not measured (model loading, kernel compilation, caches) | 3 receipts first, not measured |
+| Reported | p50 and p95 with 95 % bootstrap intervals | receipts per second, with the concurrency |
+
+* **Per step and end to end.** Every model call records its time (`llm_s`) and every OCR read its own (`ocr_s`). A pipeline that replays cached OCR transcripts (P1, P3) gets its end-to-end latency per receipt: the OCR stage's probe time on that receipt plus the model stage's probe time (`end_to_end.json`). For P3, where the OCR runs while the model works, the OCR time overlaps the model time.
+* **Per device.** An engine that can run on the CPU and on the GPU is measured on both (EXP-001: `ppocr_el` and `greek_ocr`), since the choice trades speed against GPU memory.
+* **Cold start.** The time until a model server answers (`startup_s`).
+* **Resources.** Peak RAM of the server container (cgroup `memory.peak`, which includes reclaimable page cache) or of the process for in-process GPU engines, and GPU memory in use.
+* **Hardware fingerprint.** CPU, threads, RAM, GPU, driver and the git commit are written into every report.
+* **Load.** Several concurrent users (1–4) on the final serving stack are measured in the serving step (P4), not here.
+
+**Results tables are generated, not typed**: `python evals/summarize_experiment.py EXP-00N` builds them
+from the reports, and they are pasted into the experiment's document with the analysis.
+
 How to run an experiment: [`docs/runbooks/gpu-experiments.md`](../runbooks/gpu-experiments.md).

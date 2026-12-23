@@ -11,6 +11,7 @@ so the experiment compares models and pipelines, not prompt wording.
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 from app.llm.client import LlmClient, make_client
@@ -31,13 +32,15 @@ def run_extraction(
     ocr_text: str | None = None,
 ) -> ExtractionResult:
     """One model call, parsed. Transport errors propagate: the runner records them as failed samples."""
+    t0 = time.perf_counter()
     resp = client.chat(messages, json_schema=guided_schema() if guided else None,
                        chat_template_kwargs=chat_template_kwargs)
+    llm_s = time.perf_counter() - t0
     parsed = parse_extraction(resp.text)
     error = parsed.error
     if resp.finish_reason == "length":
         error = f"{error or 'output'} (cut off at max_tokens)"
-    info = {**(usage or {}), **resp.usage, "finish_reason": resp.finish_reason}
+    info = {**(usage or {}), **resp.usage, "finish_reason": resp.finish_reason, "llm_s": round(llm_s, 4)}
     if parsed.repairs:
         info["repairs"] = parsed.repairs
     if parsed.extraction is None:
