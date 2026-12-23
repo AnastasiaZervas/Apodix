@@ -45,11 +45,15 @@ scripts/serve.sh stop
 ```
 
 A full run takes hours. Start it in a terminal of its own (not inside the editor, whose closing would
-stop it) and keep a log:
+stop it), inside a memory limit of its own, and keep a log:
 
 ```bash
-.venv/bin/python evals/run_matrix.py --experiment EXP-001 2>&1 | tee /tmp/apodix-EXP-001.log
+systemd-run --user --scope -p MemoryMax=9G -p MemorySwapMax=0 \
+  env MALLOC_ARENA_MAX=2 .venv/bin/python evals/run_matrix.py --experiment EXP-001 2>&1 | tee -a /tmp/apodix-EXP-001.log
 ```
+
+If a stage ever needs more than 9 GB, the kernel stops the run alone, not the editor or the desktop
+(EXP-001 log, 2026-12-23). The run resumes where it stopped: finished stages are not run again.
 
 ## 4. Check the live system first
 
