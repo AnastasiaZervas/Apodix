@@ -45,11 +45,22 @@ def run_extraction(
     if resp.finish_reason == "length":
         error = f"{error or 'output'} (cut off at max_tokens)"
     info = {**(usage or {}), **resp.usage, "finish_reason": resp.finish_reason, "llm_s": round(llm_s, 4)}
+    order = _output_keys(resp.text)
+    if order:
+        info["output_keys"] = order  # the order the model wrote the fields in: checks the grammar's order
     if parsed.repairs:
         info["repairs"] = parsed.repairs
     if parsed.extraction is None:
         info["raw_output"] = resp.text[:2000]  # kept for error analysis
     return ExtractionResult(extraction=parsed.extraction, ocr_text=ocr_text, error=error, usage=info)
+
+
+def _output_keys(text: str) -> list[str] | None:
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    return list(data) if isinstance(data, dict) else None
 
 
 def _client(client: LlmClient | None, llm: dict[str, Any]) -> LlmClient:
