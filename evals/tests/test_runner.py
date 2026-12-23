@@ -188,3 +188,29 @@ def test_latency_stats_report_percentiles_with_intervals():
 def test_hardware_fingerprint_never_raises():
     hw = runner.hardware()
     assert set(hw) == {"cpu", "cpu_count", "ram_gb", "gpu"}
+
+
+def test_progress_lines_are_throttled_and_end_with_a_summary(data_root, monkeypatch, capsys):
+    monkeypatch.setitem(STRATEGIES, "flaky", FlakyStrategy)
+    runner.run(runner.make_predictor("flaky", "receipt_kie"), "gr_synth_dev", data_root=data_root,
+               reports_root=None, resamples=100, workers=3, progress_every_s=3600)
+    lines = [ln for ln in capsys.readouterr().err.splitlines() if "…" in ln]
+    assert len(lines) == 1  # nothing in between at this interval, one line at the end
+    assert "12/12" in lines[0] and "6 errors" in lines[0] and "done in" in lines[0]
+
+    runner.run(runner.make_predictor("oracle", "receipt_kie"), "gr_synth_dev", data_root=data_root,
+               reports_root=None, resamples=100)
+    assert "…" not in capsys.readouterr().err  # off unless asked for
+
+
+def test_progress_line_shows_rate_time_left_and_memory():
+    import io
+
+    p = runner.Progress("x · y", total=4, every_s=0, out=io.StringIO())
+    p.t0 = 0.0
+    p.done, p.errors = 1, 0
+    line = p.line(now=10.0)
+    assert "1/4" in line and "10.0 s/receipt" in line and "~30 s left" in line
+    p.done = 2
+    assert "~10 min left" in p.line(now=600.0)
+    assert ("RAM" in line) == (runner.resident_mb() is not None)
