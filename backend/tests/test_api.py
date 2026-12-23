@@ -122,3 +122,24 @@ def test_a_receipt_can_be_deleted_with_its_photo(client_for, good_receipt, tmp_p
     assert c.delete(f"/v1/receipts/{rid}", headers=AUTH).status_code == 204
     assert c.get(f"/v1/receipts/{rid}", headers=AUTH).status_code == 404
     assert not (tmp_path / "images" / f"{rid}.jpg").exists()
+
+
+def test_the_configured_prompt_and_salvage_reach_the_strategy(tmp_path, monkeypatch):
+    """Swapping the experiment's winner into the API is configuration: APODIX_PROMPT, APODIX_SALVAGE."""
+    from app.api import reader as reader_module
+
+    built = {}
+
+    def fake_strategy(**kwargs):
+        built.update(kwargs)
+        return Fixed(None)
+
+    monkeypatch.setitem(reader_module.STRATEGIES, "ocr_llm", fake_strategy)
+    monkeypatch.setenv("APODIX_PROMPT", "extract-v2")
+    monkeypatch.setenv("APODIX_SALVAGE", "true")
+    settings = Settings(api_token=SecretStr(TOKEN), db_url=f"sqlite:///{tmp_path / 'db.sqlite'}",
+                        image_dir=tmp_path / "images")
+    r = Reader(settings)
+    r.strategy()
+    assert built["prompt"] == "extract-v2" and built["salvage"] is True and built["ocr"] == "ppocr_el"
+    assert r.describe()["prompt"] == "extract-v2"

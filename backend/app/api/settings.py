@@ -33,3 +33,5 @@ class Settings(BaseSettings):
     ocr: str = "ppocr_el"
     llm_model: str = Field(default="qwen35-2b-text", description="the vLLM profile name serving the text model")
     llm_base_url: str = "http://127.0.0.1:8001/v1"
+    prompt: str = Field(default="extract-v1", description="prompt version (backend/app/llm/prompts.py, PROMPTS)")
+    salvage: bool = Field(default=False, description="keep a receipt whose invalid fields can be emptied")

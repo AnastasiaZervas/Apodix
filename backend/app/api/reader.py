@@ -52,6 +52,8 @@ class Reader:
                 kwargs: dict[str, Any] = {"model": s.llm_model, "base_url": s.llm_base_url}
                 if s.strategy in NEEDS_OCR:
                     kwargs["ocr"] = s.ocr
+                if s.strategy == "ocr_llm":
+                    kwargs |= {"prompt": s.prompt, "salvage": s.salvage}
                 self._strategy = STRATEGIES[s.strategy](**kwargs)
         return self._strategy
 
@@ -68,4 +70,7 @@ class Reader:
 
     def describe(self) -> dict[str, Any]:
         s = self.settings
-        return {"strategy": s.strategy, "ocr": s.ocr if s.strategy in NEEDS_OCR else None, "model": s.llm_model}
+        out = {"strategy": s.strategy, "ocr": s.ocr if s.strategy in NEEDS_OCR else None, "model": s.llm_model}
+        if s.strategy == "ocr_llm":
+            out |= {"prompt": s.prompt, "salvage": s.salvage}
+        return out
