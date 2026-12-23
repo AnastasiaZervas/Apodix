@@ -81,6 +81,13 @@ python evals/injection_report.py EXP-001c-sec-injection-2b-order-gr_synth_test E
 
 ## Results
 
+### Smoke test (5 receipts per stage; plumbing check, not results)
+
+All 5 stages pass (7 min, no failures). The candidate writes its fields in the v3 order (`total` right after
+`issue_time`) and all five dates right. End to end p50: 2.39 s (control), 2.37 s (candidate).
+
+### Full run
+
 Pending.
 
 ## Log
@@ -88,3 +95,4 @@ Pending.
 | Date | Change |
 |---|---|
 | 2026-12-24 | Experiment defined to settle EXP-001b; paired comparison tool; decision rule written before any run. |
+| 2026-12-24 | Smoke test: 5 stages pass. |
