@@ -41,6 +41,7 @@ SMOKE_LIMIT = 5
 LATENCY_DATASET = "gr_synth_test"
 LATENCY_PER_SEVERITY = 10  # 40 receipts, 10 per degradation level
 LATENCY_WARMUP = 3
+PROGRESS_EVERY_S = 30  # a progress line per running dataset at most this often (evals.runner.Progress)
 
 
 def experiment_file(name: str) -> Path:
@@ -230,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
                 predictor = make_predictor(stage["strategy"], task, **params)
                 t0 = time.monotonic()
                 result = run(predictor, d, workers=workers, run_id=rid,
-                             limit=SMOKE_LIMIT if args.smoke else None)
+                             limit=SMOKE_LIMIT if args.smoke else None, progress_every_s=PROGRESS_EVERY_S)
                 print(f"   {rid}: {result.summary['samples']} samples, {result.summary.get('errors', 0)} errors, "
                       f"{time.monotonic() - t0:.0f} s", file=sys.stderr)
                 if not done(rid):
@@ -243,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
                 predictor = make_predictor(stage["strategy"], dataset_info(probe_set).get("task", "receipt_kie"),
                                            **params)
                 result = run(predictor, probe_set, workers=1, run_id=prid, ids=latency_ids(probe_set, per_level),
-                             warmup=1 if args.smoke else LATENCY_WARMUP)
+                             warmup=1 if args.smoke else LATENCY_WARMUP, progress_every_s=PROGRESS_EVERY_S)
                 lat = latency_stats([p.latency_s for p in result.predictions])
                 (REPORTS_ROOT / prid / "latency.json").write_text(json.dumps(lat, indent=2) + "\n", encoding="utf-8")
                 e2e = end_to_end(stage, exp, prid, args.smoke)

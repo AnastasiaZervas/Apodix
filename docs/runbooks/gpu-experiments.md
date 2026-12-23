@@ -54,6 +54,17 @@ systemd-run --user --scope -p MemoryMax=9G -p MemorySwapMax=0 \
 
 If a stage ever needs more than 9 GB, the kernel stops the run alone, not the editor or the desktop
 (EXP-001 log, 2026-12-23). The run resumes where it stopped: finished stages are not run again.
+Stop it only between datasets: a dataset's results are written when it ends, so one stopped halfway
+starts over.
+
+While a dataset runs, a progress line appears at most every 30 s:
+
+```
+   … greek_ocr · sroie  125/347 · 3.5 s/receipt · ~13 min left · RAM 2.1 GB · 0 errors
+```
+
+With several workers the rate is receipts per second of wall time, not one receipt's latency; the
+latency numbers in the reports come from the one-user probe.
 
 ## 4. Check the live system first
 

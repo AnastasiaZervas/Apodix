@@ -16,6 +16,7 @@ import platform
 import statistics
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -181,6 +182,55 @@ def _timed(predictor: Predictor, sample: Sample) -> Prediction:
     return pred
 
 
+def resident_mb() -> float | None:
+    """This process's resident memory (Linux), or None where /proc is not there."""
+    try:
+        with open("/proc/self/status", encoding="ascii") as fh:
+            for line in fh:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) / 1024
+    except OSError:
+        pass
+    return None
+
+
+class Progress:
+    """A line on stderr at most every `every_s` seconds while a run is going, and one at the end.
+
+    A full run is hours of stages that otherwise print nothing between their first and last line:
+    this shows that it is moving, how fast, what is left and how much memory it holds. It prints,
+    it does not measure: the timings in the report come from the predictions alone."""
+
+    def __init__(self, label: str, total: int, every_s: float, out: Any = None) -> None:
+        self.label, self.total, self.every_s = label, total, every_s
+        self.out = out if out is not None else sys.stderr
+        self.done = self.errors = 0
+        self.t0 = self.last = time.monotonic()
+        self._lock = threading.Lock()
+
+    def tick(self, pred: Prediction) -> None:
+        with self._lock:
+            self.done += 1
+            self.errors += pred.error is not None
+            now = time.monotonic()
+            if self.done == self.total or now - self.last >= self.every_s:
+                self.last = now
+                self.out.write(self.line(now) + "\n")
+                self.out.flush()
+
+    def line(self, now: float) -> str:
+        elapsed = now - self.t0
+        per = elapsed / self.done if self.done else 0.0
+        left = per * (self.total - self.done)
+        rss = resident_mb()
+        parts = [f"   … {self.label}  {self.done}/{self.total}", f"{per:.1f} s/receipt",
+                 f"done in {elapsed / 60:.1f} min" if self.done == self.total else
+                 f"~{left:.0f} s left" if left < 90 else f"~{left / 60:.0f} min left",
+                 None if rss is None else f"RAM {rss:.0f} MB" if rss < 1024 else f"RAM {rss / 1024:.1f} GB",
+                 f"{self.errors} errors"]
+        return " · ".join(p for p in parts if p)
+
+
 def dataset_info(name: str, data_root: Path = DATA_ROOT) -> dict[str, Any]:
     for d in (data_root / "processed" / name, data_root / "synthetic" / name):
         if (d / "INFO.json").exists():
@@ -232,12 +282,14 @@ def run(
     resamples: int = 2000,
     ids: Sequence[str] | None = None,
     warmup: int = 0,
+    progress_every_s: float | None = None,
 ) -> RunResult:
     """Run `predictor` on `dataset` and score it.
 
     `ids` restricts the run to those samples, in that order (the latency probe's fixed subset).
     `warmup` predictions on the first samples are made before timing starts and are discarded:
-    the first calls load models, compile kernels and fill caches, and are not what a user waits for."""
+    the first calls load models, compile kernels and fill caches, and are not what a user waits for.
+    `progress_every_s` prints a progress line on stderr at most that often (off by default)."""
     info = dataset_info(dataset, data_root)
     task = info.get("task", "receipt_kie")
     if isinstance(predictor, OcrPredictor) and task == "receipt_kie":
@@ -258,9 +310,18 @@ def run(
     workers = safe_workers(workers)
     for s in samples[:warmup]:
         _timed(predictor, s)  # not kept: model loading and first-call costs stay out of the timings
+    progress = Progress(f"{predictor.name} · {dataset}", len(samples), progress_every_s) \
+        if progress_every_s else None
+
+    def one(sample: Sample) -> Prediction:
+        pred = _timed(predictor, sample)
+        if progress is not None:
+            progress.tick(pred)
+        return pred
+
     t0 = time.perf_counter()
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        predictions = list(pool.map(lambda s: _timed(predictor, s), samples))
+        predictions = list(pool.map(one, samples))
     wall = time.perf_counter() - t0
 
     if task == "ocr_transcribe":
