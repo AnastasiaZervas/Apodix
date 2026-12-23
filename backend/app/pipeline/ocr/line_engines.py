@@ -20,10 +20,10 @@ from typing import Any
 import cv2
 import numpy as np
 
-from app.pipeline.ocr.lines import page_lines
+from app.pipeline.ocr.lines import MAX_PIXELS, page_lines
 from app.pipeline.ocr.tesseract import TesseractEngine
 
-SEGMENTER = "projection-v1"  # bump when lines.py changes behaviour
+SEGMENTER = "projection-v2"  # bump when lines.py changes behaviour (v2: input capped at 4 MP)
 
 # Pinned: the model release and the toolkit commit that can load it (codec v2.1+t0 needs e1eb758 or later).
 GREEK_OCR_REPO = "fffoivos/greek-ocr"
@@ -34,6 +34,9 @@ LINE_HEIGHT = 48  # the recogniser's input height
 # 32 strips of ~2,000 px peaked at 6.5 GB for one receipt, and three workers together were killed for
 # running out of memory (EXP-001, 2026-12-23). Batches are now capped by padded width instead of count.
 MAX_BATCH_WIDTH = 8192
+# No printed receipt line is this wide at 48 px high (the widest measured: 4,939 px). Wider "lines" are
+# background texture of a photo; one of 13,307 px took the recogniser past 6 GB (CORD, 2026-12-23).
+MAX_STRIP_WIDTH = 8192
 GREEK_OCR_CACHE = Path(os.environ.get("APODIX_CACHE", Path.home() / ".cache" / "apodix")) / "greek-ocr"
 
 
@@ -125,7 +128,9 @@ class GreekOcrEngine:
         strips = [to_strip(c) for c in crops]
         recognizer = self._load()
         out: list[tuple[str, float]] = [("", 0.0)] * len(strips)
-        for batch in width_batches([s.shape[1] for s in strips], self.batch_size):
+        keep = [i for i, s in enumerate(strips) if s.shape[1] <= MAX_STRIP_WIDTH]  # the rest stay empty
+        for kept in width_batches([strips[i].shape[1] for i in keep], self.batch_size):
+            batch = [keep[k] for k in kept]
             for i, res in zip(batch, recognizer.recognize([strips[i] for i in batch], bs=len(batch)), strict=True):
                 out[i] = res
         return out
@@ -141,7 +146,7 @@ class GreekOcrEngine:
         return {"name": self.name, "model": f"{GREEK_OCR_REPO}/{self.size}", "revision": GREEK_OCR_REVISION,
                 "toolkit": toolkit, "toolkit_commit": GREEK_OCR_TOOLKIT_COMMIT, "segmenter": SEGMENTER,
                 "line_height": LINE_HEIGHT, "device": self.device, "torch_threads": self.torch_threads,
-                "max_batch_width": MAX_BATCH_WIDTH}
+                "max_batch_width": MAX_BATCH_WIDTH, "max_strip_width": MAX_STRIP_WIDTH, "max_pixels": MAX_PIXELS}
 
 
 def _env_path(var: str) -> Path | None:

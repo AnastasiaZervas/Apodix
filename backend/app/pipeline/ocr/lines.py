@@ -40,12 +40,24 @@ class LineBox:
         return self.y1 - self.y0
 
 
-def decode_gray(image: bytes, *, flatten: bool = True) -> tuple[np.ndarray, dict]:
-    """Image bytes -> grayscale page, warped flat when the paper is found reliably."""
+MAX_PIXELS = 4_000_000  # the segmenter's memory grows with the pixel count: 1 MP ~90 MB, 12 MP over 3 GB
+
+
+def decode_gray(image: bytes, *, flatten: bool = True, max_pixels: int = MAX_PIXELS) -> tuple[np.ndarray, dict]:
+    """Image bytes -> grayscale page, warped flat when the paper is found reliably, at most `max_pixels`.
+
+    A 12-megapixel phone photo (CORD) took the segmenter past 3 GB and, with the recogniser on top,
+    the evaluation was killed for running out of memory. A larger image is scaled down first: a receipt
+    photographed at 4 MP still prints its text far larger than the 48-pixel line the recogniser reads."""
     bgr = cv2.imdecode(np.frombuffer(image, np.uint8), cv2.IMREAD_COLOR)
     if bgr is None:
         raise ValueError("could not decode image")
-    info = {"warped": False}
+    info: dict = {"warped": False, "scale": 1.0}
+    pixels = bgr.shape[0] * bgr.shape[1]
+    if pixels > max_pixels:
+        f = (max_pixels / pixels) ** 0.5
+        bgr = cv2.resize(bgr, None, fx=f, fy=f, interpolation=cv2.INTER_AREA)
+        info["scale"] = round(f, 3)
     if flatten:
         points = detect_document(bgr)
         if is_reliable(points, bgr.shape) and points is not None:
