@@ -42,7 +42,23 @@ python evals/run_eval.py --strategy vlm --dataset gr_synth_dev --limit 10 --work
 scripts/serve.sh stop
 ```
 
-## 4. If something goes wrong
+## 4. Check the live system first
+
+Before a long run, the live tests check the real system on the GPU in about three minutes: the GPU OCR
+reads a Greek receipt inside its memory budget, the OCR and a text-model server share the card while one
+receipt goes through the whole P1 pipeline, text planted on the receipt fails to steer the model, and the
+server stays inside its RAM limit.
+
+```bash
+APODIX_LIVE=1 .venv/bin/python -m pytest -m live evals/tests/test_live.py -v
+```
+
+Without `APODIX_LIVE=1` (as in CI) they are skipped. The other test layers run everywhere: unit and
+integration tests with a fake model, property-based tests (Hypothesis) on the code that sees raw OCR text
+and model output, and integrity tests (every downloaded file matches `data/MANIFEST.yaml`, every model is
+pinned to a commit).
+
+## 5. If something goes wrong
 
 | Symptom | Cause and fix |
 |---|---|

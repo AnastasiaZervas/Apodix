@@ -10,6 +10,7 @@ license = { text = "MIT" }
 pythonpath = ["backend", "."]
 testpaths = ["backend/tests", "evals/tests"]
 addopts = "-q"
+markers = ["live: needs the GPU, Docker and the models (APODIX_LIVE=1; see evals/tests/test_live.py)"]
 
 [tool.ruff]
 line-length = 120
