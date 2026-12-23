@@ -1,0 +1,62 @@
+{
+  "run_id": "EXP-001-ocr-greek_ocr-gr_synth_dev",
+  "created_utc": "2026-12-23T11:43:50+00:00",
+  "git": {
+    "commit": "88a5dac54efcb1f08a4849966752ce19d08e465e",
+    "dirty": false
+  },
+  "dataset": {
+    "currency": "EUR",
+    "fonts": {
+      "DejaVuSansMono-Bold.ttf": "2964f6dac8e6e9d7",
+      "DejaVuSansMono.ttf": "0f5db4f1749979d9",
+      "FreeMonoBold.ttf": "30b4b98748839431",
+      "NimbusMonoPS-Bold.otf": "f036d05d2168c7f7"
+    },
+    "generator_version": "1.0",
+    "name": "gr_synth_dev",
+    "receipts": 25,
+    "reference_date": "2026-12-01",
+    "samples": 100,
+    "scored_fields": [
+      "merchant_name",
+      "merchant_vat_id",
+      "issue_date",
+      "issue_time",
+      "items",
+      "vat_breakdown",
+      "net_total",
+      "vat_total",
+      "total",
+      "payment_method",
+      "mydata_mark"
+    ],
+    "seed": 1000,
+    "severities": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "task": "receipt_kie"
+  },
+  "predictor": {
+    "name": "greek_ocr",
+    "model": "fffoivos/greek-ocr/x2",
+    "revision": "2a7810267f876edff9ab7fb483efb8eb0ea1bdea",
+    "toolkit": "0.1.0",
+    "toolkit_commit": "4716dd244c7f05deb22b220beab3cb15ee079ec2",
+    "segmenter": "projection-v1",
+    "line_height": 48,
+    "device": "cpu",
+    "torch_threads": 2
+  },
+  "params": {
+    "limit": null,
+    "workers": 3
+  },
+  "environment": {
+    "python": "3.11.2",
+    "platform": "Linux-6.1.0-59-amd64-x86_64-with-glibc2.36"
+  }
+}

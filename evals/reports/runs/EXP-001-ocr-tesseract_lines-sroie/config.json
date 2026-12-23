@@ -1,0 +1,59 @@
+{
+  "run_id": "EXP-001-ocr-tesseract_lines-sroie",
+  "created_utc": "2026-12-23T16:05:29+00:00",
+  "git": {
+    "commit": "8e782c93223b68a6f8b4f70635612a38c98929d0",
+    "dirty": false
+  },
+  "dataset": {
+    "conversion_stats": {},
+    "currency": "MYR",
+    "license": "ICDAR 2019 SROIE terms (research use); dataset card states CC-BY-2.0",
+    "name": "sroie",
+    "repo": "rth/sroie-2019-v2",
+    "revision": "ede4bd3cd7e687bd5580d0e3f52cda1b4e9bac1c",
+    "samples": 347,
+    "scored_fields": [
+      "merchant_name",
+      "issue_date",
+      "total"
+    ],
+    "split": "test",
+    "task": "receipt_kie"
+  },
+  "predictor": {
+    "name": "tesseract_lines",
+    "segmenter": "projection-v2",
+    "recogniser": {
+      "name": "tesseract_line",
+      "engine": "tesseract 5.3.0",
+      "langs": "ell+eng",
+      "psm": 7,
+      "oem": 1,
+      "dpi": 300,
+      "tessdata": "v1-android/app/src/main/assets/tessdata",
+      "models": {
+        "ell.traineddata": "288b4ea00bab450c",
+        "eng.traineddata": "8280aed0782fe272"
+      }
+    }
+  },
+  "params": {
+    "limit": null,
+    "workers": 4
+  },
+  "environment": {
+    "python": "3.11.2",
+    "platform": "Linux-6.1.0-59-amd64-x86_64-with-glibc2.36",
+    "hardware": {
+      "cpu": "12th Gen Intel(R) Core(TM) i7-12700K",
+      "cpu_count": 20,
+      "ram_gb": 15.4,
+      "gpu": {
+        "name": "NVIDIA GeForce RTX 3070 Ti",
+        "driver": "595.112.13",
+        "memory": "8192 MiB"
+      }
+    }
+  }
+}
