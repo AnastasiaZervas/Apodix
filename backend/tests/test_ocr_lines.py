@@ -162,7 +162,7 @@ def test_all_ocr_engines_are_registered():
 
 def test_greek_ocr_release_is_downloaded_as_real_files(monkeypatch, tmp_path):
     """The toolkit rejects symlinked release files, which is all the Hugging Face cache holds."""
-    import huggingface_hub
+    huggingface_hub = pytest.importorskip("huggingface_hub")  # optional OCR dependency (requirements-ocr.txt)
     from app.pipeline.ocr import line_engines
 
     calls = {}
