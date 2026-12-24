@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 
 import { api, type Connection, type ReceiptSummary } from "../api";
 import { show } from "../fields";
@@ -16,10 +16,12 @@ type Props = {
 export function ListScreen({ connection, onOpen, onCamera, onGallery, onSettings }: Props) {
   const [items, setItems] = useState<ReceiptSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  // Only a pull drives the RefreshControl: on Android it can stay stuck spinning when `refreshing` turns
+  // true and false again before it is laid out, as a fast first load (or a fast error) does.
+  const [pulling, setPulling] = useState(false);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async () => {
     try {
       setItems(await api.list(connection));
       setError(null);
@@ -30,9 +32,16 @@ export function ListScreen({ connection, onOpen, onCamera, onGallery, onSettings
     }
   }, [connection]);
 
+  const pull = useCallback(async () => {
+    setPulling(true);
+    await load();
+    setPulling(false);
+  }, [load]);
+
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    setLoading(true);
+    load();
+  }, [load]);
 
   return (
     <View style={ui.screen}>
@@ -48,12 +57,13 @@ export function ListScreen({ connection, onOpen, onCamera, onGallery, onSettings
           <Text style={[ui.secondaryText, styles.center]}>Από τη συλλογή</Text>
         </Pressable>
       </View>
+      {loading && <ActivityIndicator color={colors.accent} style={styles.loading} />}
       {error && <Text style={{ color: colors.bad }}>Δεν φορτώθηκαν: {error}</Text>}
       <FlatList
         data={items}
         keyExtractor={(r) => r.id}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} />}
-        ListEmptyComponent={!loading ? <Text style={styles.empty}>Καμία απόδειξη ακόμα.</Text> : undefined}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={pull} />}
+        ListEmptyComponent={!loading && !error ? <Text style={styles.empty}>Καμία απόδειξη ακόμα.</Text> : undefined}
         renderItem={({ item }) => (
           <Pressable style={[ui.card, styles.item]} onPress={() => onOpen(item.id)}>
             <View style={styles.grow}>
@@ -84,4 +94,5 @@ const styles = StyleSheet.create({
   right: { alignItems: "flex-end" },
   total: { fontSize: 16, fontWeight: "700", color: colors.ink },
   empty: { color: colors.muted, textAlign: "center", marginTop: 32 },
+  loading: { marginVertical: 16 },
 });

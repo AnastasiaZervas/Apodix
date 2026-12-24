@@ -33,11 +33,28 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(c: Connection, path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${c.baseUrl.replace(/\/+$/, "")}${path}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${c.token}`, ...(init.headers ?? {}) },
-  });
+// fetch has no timeout of its own: without one, an unreachable server leaves a spinner turning forever.
+const TIMEOUT_S = 15;
+const UPLOAD_TIMEOUT_S = 120; // reading one receipt takes 2–5 s; the first after a server start loads the OCR
+
+async function call<T>(c: Connection, path: string, init: RequestInit = {}, timeoutS = TIMEOUT_S): Promise<T> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), timeoutS * 1000);
+  let res: Response;
+  try {
+    res = await fetch(`${c.baseUrl.replace(/\/+$/, "")}${path}`, {
+      ...init,
+      signal: abort.signal,
+      headers: { Authorization: `Bearer ${c.token}`, ...(init.headers ?? {}) },
+    });
+  } catch (e) {
+    if (abort.signal.aborted) {
+      throw new ApiError(0, `ο server δεν απάντησε σε ${timeoutS} s (WireGuard αναμμένο; σωστή διεύθυνση;)`);
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -58,7 +75,7 @@ export const api = {
     const form = new FormData();
     // React Native's FormData takes a file as { uri, name, type }.
     form.append("photo", { uri: photoUri, name: "receipt.jpg", type: "image/jpeg" } as unknown as Blob);
-    return call<Receipt>(c, "/v1/receipts", { method: "POST", body: form });
+    return call<Receipt>(c, "/v1/receipts", { method: "POST", body: form }, UPLOAD_TIMEOUT_S);
   },
 
   list: (c: Connection) => call<ReceiptSummary[]>(c, "/v1/receipts"),

@@ -7,7 +7,7 @@ import { colors, ui } from "../theme";
 type Props = { initial: Connection | null; onSaved: (c: Connection) => void; onCancel?: () => void };
 
 export function SettingsScreen({ initial, onSaved, onCancel }: Props) {
-  const [baseUrl, setBaseUrl] = useState(initial?.baseUrl ?? "http://10.0.0.1:8000");
+  const [baseUrl, setBaseUrl] = useState(initial?.baseUrl ?? "");
   const [token, setToken] = useState(initial?.token ?? "");
   const [state, setState] = useState<{ busy: boolean; message?: string; ok?: boolean }>({ busy: false });
 
@@ -27,7 +27,8 @@ export function SettingsScreen({ initial, onSaved, onCancel }: Props) {
       <Text style={ui.title}>Σύνδεση με τον server</Text>
       <Text style={ui.label}>Διεύθυνση (μέσω WireGuard)</Text>
       <TextInput style={ui.input} value={baseUrl} onChangeText={setBaseUrl} autoCapitalize="none"
-                 autoCorrect={false} keyboardType="url" />
+                 autoCorrect={false} keyboardType="url" placeholder="π.χ. http://10.66.0.1:8000"
+                 placeholderTextColor={colors.muted} />
       <Text style={ui.label}>Κλειδί πρόσβασης (APODIX_API_TOKEN)</Text>
       <TextInput style={ui.input} value={token} onChangeText={setToken} autoCapitalize="none"
                  autoCorrect={false} secureTextEntry />
