@@ -69,7 +69,15 @@ phone app (December 2026) showed what those datasets do not cover:
 | A taxi receipt's tariff subtotal written as the net amount (6.81 instead of 7.62) | Yes, but the review flag lands on the total, which was right: only critical fields are scored | Open: point a failed sum at the field the other checks do not support |
 | A taxi receipt has two times (trip start and end) and the driver as the business; the start time and a meter line were taken | No | Open: no such layout in GR-Synth |
 
-The two fixes change only how new readings are cleaned (`backend/app/llm/parse.py`); the stored predictions of past
+The confirmation run through the API (1–3 users, [EXP-001c](docs/experiments/EXP-001c-settling-the-prompt.md#confirmation-of-the-shipped-pipeline-2026-12-24))
+found one more, on synthetic receipts:
+
+| Seen | Caught by the checks? | Status |
+|---|---|---|
+| Every receipt approved without a check had a wrong merchant name: an OCR misread (`ΛΙΜΑΝΙ` → `AIANI`) the model copied, approved because it was "seen in OCR" | No: the transcript was the model's own input, so finding the name there proved nothing | Fixed: in P1 the transcript is no longer evidence, and a word mixing Greek and Latin letters goes to review. Every P1 receipt now waits for the person |
+| CORD amounts read a thousand times too small (`11.000` rupiah → 11.0): all scaled alike, so the sums check out | No | Open: Greek receipts print two decimals |
+
+The two parser fixes change only how new readings are cleaned (`backend/app/llm/parse.py`); the stored predictions of past
 experiments are scored as they were written.
 
 ## Roadmap (v2)
@@ -79,7 +87,7 @@ experiments are scored as they were written.
 | M1 | Backend core: extraction schema, Greek fiscal validators, per-field confidence | Done |
 | M2 | Evaluation harness, datasets, synthetic Greek receipt generator, v1 baseline | Done |
 | M3 | Pipeline strategies and experiment matrix on the GPU | P1 (OCR → text model) done: EXP-001, 001b, 001c. P2 (vision model) and P3 next |
-| M4 | Serving: extraction and embedding models together on 8 GB, multi-user load test | Measured with the text model at 1–3 users; to repeat with the final model |
+| M4 | Serving: extraction and embedding models together on 8 GB, multi-user load test | P1 confirmed through the API at 1–3 users: 2.4–2.8 s a receipt, GPU peak 7.47 of 8.0 GB; to repeat with the final model |
 | M5 | Mobile app (Expo, TypeScript) and API | Working on a phone over WireGuard (`v2.0.0-alpha.1`) |
 | Phase B | The assistant: embedding choice (EXP-004), search and questions over your receipts (EXP-005) | Planned |
 

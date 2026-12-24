@@ -18,13 +18,16 @@ OCR = "ΣΚΛΑΒΕΝΙΤΗΣ Α.Ε.Ε.\nΑΦΜ: 094014201\n18/12/2026 18:42\nΓ
 
 
 class Fixed:
-    """A strategy that returns a given extraction, with the transcript as evidence."""
+    """A strategy that returns a given extraction. The transcript is what the model read (P1), or with
+    `independent` an OCR made beside the reading (P3)."""
 
-    def __init__(self, extraction, text=OCR):
-        self.extraction, self.text, self.calls = extraction, text, 0
+    def __init__(self, extraction, text=OCR, independent=False):
+        self.extraction, self.text, self.independent, self.calls = extraction, text, independent, 0
 
     def extract(self, image):
         self.calls += 1
+        if self.independent:
+            return ExtractionResult(self.extraction, evidence_text=self.text, usage={"ocr_s": 0.1, "llm_s": 0.2})
         return ExtractionResult(self.extraction, ocr_text=self.text, usage={"ocr_s": 0.1, "llm_s": 0.2})
 
 
@@ -47,9 +50,9 @@ def photo(exif: bool = False) -> bytes:
 
 @pytest.fixture
 def client_for(tmp_path):
-    def make(strategy):
+    def make(strategy, pipeline="ocr_llm"):
         settings = Settings(api_token=SecretStr(TOKEN), db_url=f"sqlite:///{tmp_path / 'db.sqlite'}",
-                            image_dir=tmp_path / "images")
+                            image_dir=tmp_path / "images", strategy=pipeline)
         return TestClient(create_app(settings, Reader(settings, strategy=strategy)))
     return make
 
@@ -62,8 +65,8 @@ def test_everything_but_health_needs_the_token(client_for, good_receipt):
     assert c.post("/v1/receipts", files={"photo": ("r.jpg", photo(), "image/jpeg")}).status_code == 401
 
 
-def test_a_consistent_receipt_is_read_checked_and_approved(client_for, good_receipt):
-    c = client_for(Fixed(good_receipt))
+def test_a_consistent_cross_checked_receipt_is_read_checked_and_approved(client_for, good_receipt):
+    c = client_for(Fixed(good_receipt, independent=True), "vlm_crosscheck")
     r = c.post("/v1/receipts", files={"photo": ("r.jpg", photo(), "image/jpeg")}, headers=AUTH)
     assert r.status_code == 201
     body = r.json()
@@ -74,8 +77,22 @@ def test_a_consistent_receipt_is_read_checked_and_approved(client_for, good_rece
     assert [x["id"] for x in listed] == [body["id"]] and listed[0]["merchant_name"] == "ΣΚΛΑΒΕΝΙΤΗΣ"
 
 
+def test_an_ocr_then_model_receipt_waits_for_the_user(client_for, good_receipt):
+    """P1: the merchant name is only backed by the transcript the model copied it from (confirmation run,
+    2026-12-24: every receipt approved that way had a misread name), so the person checks it."""
+    c = client_for(Fixed(good_receipt))
+    body = c.post("/v1/receipts", files={"photo": ("r.jpg", photo(), "image/jpeg")}, headers=AUTH).json()
+    assert body["status"] == "needs_review" and body["review_fields"] == ["merchant_name"]
+    assert "not independent" in " ".join(body["confidence"]["merchant_name"]["reasons"])
+    assert body["confidence"]["total"]["score"] == 0.9  # arithmetic still backs the amounts
+    fixed = c.patch(f"/v1/receipts/{body['id']}", json={"fields": {"total": 11.20}}, headers=AUTH).json()
+    assert fixed["status"] == "needs_review"  # a correction alone does not make the name independent
+    ok = c.patch(f"/v1/receipts/{body['id']}", json={"approve": True}, headers=AUTH).json()
+    assert ok["status"] == "approved"
+
+
 def test_a_wrong_total_goes_to_review_and_a_correction_approves_it(client_for, good_receipt):
-    c = client_for(Fixed(good_receipt.model_copy(update={"total": 11.70})))
+    c = client_for(Fixed(good_receipt.model_copy(update={"total": 11.70}), independent=True), "vlm_crosscheck")
     body = c.post("/v1/receipts", files={"photo": ("r.jpg", photo(), "image/jpeg")}, headers=AUTH).json()
     assert body["status"] == "needs_review" and "total" in body["review_fields"]
     fixed = c.patch(f"/v1/receipts/{body['id']}", json={"fields": {"total": 11.20}}, headers=AUTH).json()

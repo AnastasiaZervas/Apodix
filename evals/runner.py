@@ -366,9 +366,11 @@ def field_confidence(pred: Prediction, reference_date: str | None) -> dict[str, 
     datasets (their receipts are years old, which says nothing about a misread date)."""
     if pred.extraction is None:
         return None
+    independent = pred.evidence_text is not None
     report = assess(
         ReceiptExtraction.model_validate(pred.extraction),
-        ocr_text=pred.evidence_text if pred.evidence_text is not None else pred.text,
+        ocr_text=pred.evidence_text if independent else pred.text,
+        ocr_independent=independent,
         second_pass=pred.second_pass,
         today=date.fromisoformat(reference_date) if reference_date else None,
         check_date_range=reference_date is not None,

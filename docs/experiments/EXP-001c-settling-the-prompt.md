@@ -157,6 +157,57 @@ replies cut off at the token limit, which are invalid JSON before any field can 
 - API default `prompt` becomes `extract-v1-order` (it was EXP-001's `extract-v1`); `salvage` stays off.
 - Open: salvage of replies cut off at the token limit; the VAT fields lost to the field order (finding 5).
 
+### Confirmation of the shipped pipeline (2026-12-24)
+
+The winner, run as the phone uses it: the real API, the 40 receipts of the latency probe, 1, 2 and 3 users at a
+time, with 2.1 GB of GPU memory held for the embedding model of the assistant (`evals/confirm_system.py`;
+report in `evals/reports/runs/CONFIRM-qwen35-2b-text-extract-v1-order/`). Run twice; the second run is reported,
+the first agreed within 0.03 s.
+
+| Users | One receipt p50 (s) | p95 (s) | Receipts/s | All critical correct |
+|---:|---:|---:|---:|---:|
+| 1 | 2.41 [1.97, 2.70] | 4.54 | 0.40 | 4/40 |
+| 2 | 2.68 [2.16, 2.96] | 4.56 | 0.70 | 4/40 |
+| 3 | 2.81 [2.33, 3.16] | 4.87 | 0.94 | 4/40 |
+
+The probe takes 10 receipts per degradation level, so it is harder than GR-Synth test as a whole; 4/40 is
+what the experiment's own probe scored, so the API reads what was measured.
+
+**GPU memory at the peak, 7.47 of 8.0 GB:** desktop 0.36, embedding ballast 2.26, text server 3.06, and about
+1.8 for the GPU OCR with three users (budgeted at 1.2). It fits, with half a gigabyte to spare. P2 drops the OCR
+and the text server for one vision model, which then has about 4.9 GB.
+
+**Every receipt approved without a check was wrong** (3 of 3 at one user), always in the merchant name: OCR
+misreads the model copied, `CAFE BAR AIANI` for `ΛΙΜΑΝΙ`, `ΕΝΑΥΜΑΤΑ ΚΑΡΑΓΙΑΜΜΕΣ` for `ΕΝΔΥΜΑΤΑ ΚΑΡΑΓΙΑΝΝΗΣ`, and
+`ANATOΛH`, Latin letters read for their Greek look-alikes. Each was approved on "present" and "seen in OCR". In
+P1 that is circular: the transcript is the model's only input, so a misread is copied and then found where it
+was copied from. The merchant name has no other check (the ΑΦΜ has its checksum, the amounts their
+arithmetic).
+
+**The confidence rules change** ([`confidence.py`](../../backend/app/pipeline/confidence.py)): "seen in OCR"
+counts only when the transcript is independent of the reading (P3); "not found in OCR" still counts in P1, since
+a value missing from the model's input was made up; a word that mixes Greek and Latin letters sends the field
+to review. Re-scored from the saved predictions (`evals/recalibrate.py`, no model needed; "before" reproduces
+the reported numbers):
+
+| Stage `p1-2b-order` | Rules | Approved without a check | Of those fully right | Wrong receipts approved |
+|---|---|---:|---:|---:|
+| GR-Synth dev | before | 8.0 % [2.0, 15.0] | 62.5 % [0.0, 100.0] | 3.9 % [0.0, 10.1] |
+| GR-Synth dev | now | 0.0 % | – | 0.0 % |
+| GR-Synth test | before | 3.0 % [1.5, 4.8] | 66.7 % [36.4, 91.7] | 1.3 % [0.3, 2.7] |
+| GR-Synth test | now | 0.0 % | – | 0.0 % |
+| SROIE | before | 14.7 % [11.0, 18.4] | 92.2 % [83.7, 98.3] | 3.4 % [0.7, 7.0] |
+| SROIE | now | 0.0 % | – | 0.0 % |
+
+In P1 every receipt now waits for the person: nothing in this pipeline can confirm a merchant name. That is
+the honest number, and the work saved by auto-approval moves to P3, where an OCR made beside the vision model's
+reading is real evidence. Extraction accuracy does not change; only the decision on it does.
+
+**Found on the way, unchanged by the new rules:** on CORD 26.3 % of receipts are approved and none is right.
+Indonesian receipts print `11.000` for eleven thousand rupiah; the model writes 11.0, every amount shrinks by
+the same factor, and the arithmetic checks pass. Greek receipts always print two decimals (`11,00`), so the
+risk is small here; it stays open, as a reminder that consistent amounts are not proof of right ones.
+
 ## Log
 
 | Date | Change |
@@ -164,3 +215,4 @@ replies cut off at the token limit, which are invalid JSON before any field can 
 | 2026-12-24 | Experiment defined to settle EXP-001b; paired comparison tool; decision rule written before any run. |
 | 2026-12-24 | Smoke test: 5 stages pass. |
 | 2026-12-24 | Full run (38 min, no failures): +0.5 [-2.2, 3.2], not established; the control ships. |
+| 2026-12-24 | Confirmation run through the API at 1–3 users; every auto-approved receipt had a wrong merchant name; confidence rules changed, past runs re-scored. |
