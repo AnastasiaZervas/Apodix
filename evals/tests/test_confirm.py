@@ -34,3 +34,17 @@ def test_summary_lists_every_concurrency_level():
     text = cs.summary_md(res)
     assert all(f"\n| {n} | 2.40 [2.10, 2.70] |" in text for n in (1, 2, 3))
     assert "peak under load 7.4 of 8.0" in text
+
+
+def test_the_gpu_sampler_stops_and_keeps_the_peak(monkeypatch):
+    """Regression: an Event named `_stop` shadowed threading.Thread._stop, so join() crashed after the run."""
+    from evals import confirm_system
+
+    readings = iter([1.0, 3.5, 2.0])
+    monkeypatch.setattr(confirm_system, "gpu_used_gb", lambda: next(readings, 2.0))
+    sampler = confirm_system.GpuSampler()
+    sampler.start()
+    import time
+    time.sleep(1.2)
+    assert sampler.stop() == 3.5
+    assert not sampler.is_alive()
