@@ -18,6 +18,12 @@ from app.pipeline.confidence import ConfidenceReport, assess
 from app.pipeline.strategies import STRATEGIES, ExtractionResult
 
 NEEDS_OCR = {"ocr_llm", "vlm_crosscheck"}
+INDEPENDENT_OCR = {"vlm_crosscheck"}  # the OCR is evidence beside the reading, not the model's input
+
+
+def ocr_is_independent(pipeline: dict[str, Any] | None) -> bool:
+    """Whether a stored receipt's transcript confirms its reading (see app.pipeline.confidence)."""
+    return (pipeline or {}).get("strategy") in INDEPENDENT_OCR
 
 
 def clean_photo(raw: bytes, max_side: int = 2400) -> bytes:
@@ -62,8 +68,10 @@ class Reader:
         result = self.strategy().extract(photo)
         report = None
         if result.extraction is not None:
-            evidence = result.evidence_text if result.evidence_text is not None else result.ocr_text
-            report = assess(result.extraction, ocr_text=evidence, second_pass=result.second_pass)
+            independent = result.evidence_text is not None
+            evidence = result.evidence_text if independent else result.ocr_text
+            report = assess(result.extraction, ocr_text=evidence, ocr_independent=independent,
+                            second_pass=result.second_pass)
         timings = {k: result.usage[k] for k in ("ocr_s", "llm_s") if k in result.usage}
         timings["total_s"] = round(time.perf_counter() - t0, 4)
         return result, report, timings

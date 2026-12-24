@@ -1,4 +1,4 @@
-from app.pipeline.confidence import appears_in_text, score_fields
+from app.pipeline.confidence import appears_in_text, mixed_script_words, score_fields
 from app.pipeline.validate import validate
 
 from .conftest import TODAY
@@ -14,7 +14,7 @@ OCR = """ΣΚΛΑΒΕΝΙΤΗΣ Α.Ε.Ε.
 
 
 def test_consistent_receipt_is_auto_approved(good_receipt):
-    report = score_fields(good_receipt, validate(good_receipt, today=TODAY), ocr_text=OCR)
+    report = score_fields(good_receipt, validate(good_receipt, today=TODAY), ocr_text=OCR, ocr_independent=True)
     assert not report.needs_review
     # Fields backed by arithmetic/checksum reach full confidence; the merchant name has
     # no validator, so it can only be corroborated by OCR and stays lower.
@@ -23,9 +23,34 @@ def test_consistent_receipt_is_auto_approved(good_receipt):
     assert 0.75 <= report.fields["merchant_name"].score < 1.0
 
 
-def test_wrong_total_goes_to_review_with_reasons(good_receipt):
+def test_the_models_own_input_confirms_nothing(good_receipt):
+    """P1: a value found in the transcript the model read was copied from it, misreads included."""
+    report = score_fields(good_receipt, validate(good_receipt, today=TODAY), ocr_text=OCR)
+    assert report.review_fields == ["merchant_name"]
+    assert report.fields["merchant_name"].score == 0.6
+    assert "not independent" in " ".join(report.fields["merchant_name"].reasons)
+    assert report.fields["total"].score == 0.9  # the arithmetic still counts
+
+
+def test_a_value_missing_from_the_models_own_input_still_counts_against_it(good_receipt):
     bad = good_receipt.model_copy(update={"total": 11.70})
     report = score_fields(bad, validate(bad, today=TODAY), ocr_text=OCR)
+    assert "not found in OCR" in " ".join(report.fields["total"].reasons)
+
+
+def test_a_name_mixing_greek_and_latin_letters_goes_to_review(good_receipt):
+    """«MINI MARKET ANATOΛH»: Latin A, N, T, O, H read for their Greek look-alikes, from the confirmation run."""
+    assert mixed_script_words("MINI MARKET ANATOΛH") == ["ANATOΛH"]
+    assert mixed_script_words("CAFE BAR ΛΙΜΑΝΙ Ι.Κ.Ε. e-ΣΗΟΡ2") == []  # separate words in each script are fine
+    r = good_receipt.model_copy(update={"merchant_name": "ΣΚΛAΒΕΝΙΤΗΣ"})  # Latin A
+    report = score_fields(r, validate(r, today=TODAY), ocr_text=OCR.replace("ΣΚΛΑ", "ΣΚΛA"), ocr_independent=True)
+    assert "merchant_name" in report.review_fields
+    assert "mixed Greek and Latin letters" in " ".join(report.fields["merchant_name"].reasons)
+
+
+def test_wrong_total_goes_to_review_with_reasons(good_receipt):
+    bad = good_receipt.model_copy(update={"total": 11.70})
+    report = score_fields(bad, validate(bad, today=TODAY), ocr_text=OCR, ocr_independent=True)
     assert report.needs_review
     assert report.review_fields == ["total"]
     reasons = " ".join(report.fields["total"].reasons)
