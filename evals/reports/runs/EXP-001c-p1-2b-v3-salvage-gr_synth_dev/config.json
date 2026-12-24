@@ -1,0 +1,116 @@
+{
+  "run_id": "EXP-001c-p1-2b-v3-salvage-gr_synth_dev",
+  "created_utc": "2026-12-24T16:24:52+00:00",
+  "git": {
+    "commit": "87f88361c71cef21dde81811f34482f16e0d541a",
+    "dirty": false
+  },
+  "dataset": {
+    "currency": "EUR",
+    "fonts": {
+      "DejaVuSansMono-Bold.ttf": "2964f6dac8e6e9d7",
+      "DejaVuSansMono.ttf": "0f5db4f1749979d9",
+      "FreeMonoBold.ttf": "30b4b98748839431",
+      "NimbusMonoPS-Bold.otf": "f036d05d2168c7f7"
+    },
+    "generator_version": "1.0",
+    "name": "gr_synth_dev",
+    "receipts": 25,
+    "reference_date": "2026-12-01",
+    "samples": 100,
+    "scored_fields": [
+      "merchant_name",
+      "merchant_vat_id",
+      "issue_date",
+      "issue_time",
+      "items",
+      "vat_breakdown",
+      "net_total",
+      "vat_total",
+      "total",
+      "payment_method",
+      "mydata_mark"
+    ],
+    "seed": 1000,
+    "severities": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "task": "receipt_kie"
+  },
+  "predictor": {
+    "name": "ocr_llm[ppocr_el]",
+    "prompt_version": "extract-v3",
+    "salvage": true,
+    "guided_json": true,
+    "ocr": {
+      "name": "ppocr_el",
+      "cached_from_runs": [
+        "EXP-001c-ocr-ppocr_el-gr_synth_dev",
+        "EXP-001c-ocr-ppocr_el-gr_synth_test",
+        "EXP-001c-ocr-ppocr_el-sroie",
+        "EXP-001c-ocr-ppocr_el-cord"
+      ],
+      "engine": {
+        "name": "ppocr_el",
+        "det": {
+          "repo": "PaddlePaddle/PP-OCRv5_mobile_det_onnx",
+          "revision": "e6f4fa85f00e168c862bc462aebca69eef9b3d3d",
+          "max_side": 1600
+        },
+        "rec": {
+          "repo": "PaddlePaddle/el_PP-OCRv5_mobile_rec_onnx",
+          "revision": "8152b89d2ee0e1d4c92decab75fe75e5e3d836b6"
+        },
+        "runtime": "rapidocr+onnxruntime",
+        "device": "cuda",
+        "line_grouping": 0.5,
+        "gpu_mem_limit": 2147483648
+      }
+    },
+    "llm": {
+      "client": "openai-compatible",
+      "base_url": "http://127.0.0.1:8001/v1",
+      "model": "qwen35-2b-text",
+      "revision": "1dce6b2185f80493552999bc739e923db9f73240",
+      "temperature": 0.0,
+      "seed": 0,
+      "max_tokens": 2048,
+      "timeout_s": 300.0,
+      "retries": 2,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "guided_json": true,
+      "server": {
+        "version": "0.35.0",
+        "models": [
+          {
+            "id": "qwen35-2b-text",
+            "max_model_len": 6144
+          }
+        ]
+      }
+    }
+  },
+  "params": {
+    "limit": null,
+    "workers": 4
+  },
+  "environment": {
+    "python": "3.11.2",
+    "platform": "Linux-6.1.0-59-amd64-x86_64-with-glibc2.36",
+    "hardware": {
+      "cpu": "12th Gen Intel(R) Core(TM) i7-12700K",
+      "cpu_count": 20,
+      "ram_gb": 15.4,
+      "gpu": {
+        "name": "NVIDIA GeForce RTX 3070 Ti",
+        "driver": "595.112.13",
+        "memory": "8192 MiB"
+      }
+    }
+  }
+}
