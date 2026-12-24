@@ -143,3 +143,15 @@ def test_the_configured_prompt_and_salvage_reach_the_strategy(tmp_path, monkeypa
     r.strategy()
     assert built["prompt"] == "extract-v2" and built["salvage"] is True and built["ocr"] == "ppocr_el"
     assert r.describe()["prompt"] == "extract-v2"
+
+
+def test_the_default_prompt_is_the_one_exp_001c_shipped(tmp_path, monkeypatch):
+    """The API reads with the prompt the last experiment decided on, and that prompt exists."""
+    from app.llm.prompts import PROMPTS
+
+    monkeypatch.delenv("APODIX_PROMPT", raising=False)
+    monkeypatch.delenv("APODIX_SALVAGE", raising=False)
+    settings = Settings(api_token=SecretStr(TOKEN), db_url=f"sqlite:///{tmp_path / 'db.sqlite'}",
+                        image_dir=tmp_path / "images")
+    assert settings.prompt == "extract-v1-order" and settings.prompt in PROMPTS
+    assert settings.salvage is False

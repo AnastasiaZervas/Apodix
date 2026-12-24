@@ -28,10 +28,10 @@ class Settings(BaseSettings):
     image_dir: Path = DATA_HOME / "images"
     max_upload_mb: float = 12.0
 
-    # The reading pipeline (EXP-001 winner by default; the LLM server address comes from APODIX_LLM_*).
+    # The reading pipeline (EXP-001 winner, with the prompt settled by EXP-001c; the LLM server address comes from APODIX_LLM_*).
     strategy: str = "ocr_llm"
     ocr: str = "ppocr_el"
     llm_model: str = Field(default="qwen35-2b-text", description="the vLLM profile name serving the text model")
     llm_base_url: str = "http://127.0.0.1:8001/v1"
-    prompt: str = Field(default="extract-v1", description="prompt version (backend/app/llm/prompts.py, PROMPTS)")
+    prompt: str = Field(default="extract-v1-order", description="prompt version (backend/app/llm/prompts.py, PROMPTS)")
     salvage: bool = Field(default=False, description="keep a receipt whose invalid fields can be emptied")

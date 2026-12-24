@@ -34,6 +34,9 @@ The choice of model and pipeline is measured, not guessed. Every candidate archi
 | ID | Question | Result |
 |---|---|---|
 | [EXP-000](docs/experiments/EXP-000-v1-baseline.md) | How well does v1 read receipts, and why does it fail? | v1 reads 5 of 11 fields. Merchant, date and total are all right on 12 % of synthetic Greek receipts (59 % with perfect OCR), and the total on 2 % of faded photos |
+| [EXP-001](docs/experiments/EXP-001-ocr-then-text-model.md) | P1: OCR, then a small text model on the GPU. Which OCR and which model? | PP-OCRv5 Greek → Qwen3.5-2B, the only pair passing every gate: all critical fields right on 11 % of GR-Synth, 56 % of SROIE, 14 % of CORD; 2.4 s per receipt; no planted instruction gets a receipt approved |
+| [EXP-001b](docs/experiments/EXP-001b-prompt-for-the-winner.md) | Can the prompt fix the winner's errors? | Writing the total before the VAT fields doubles fully correct receipts (11 % → 23 %), totals 52 % → 92 %; a worked example in a rule gets copied into receipts |
+| [EXP-001c](docs/experiments/EXP-001c-settling-the-prompt.md) | Settle the prompt: field order alone, or with a new date rule and salvage? | No established gain (+0.5 points [-2.2, 3.2], paired), so the simpler `extract-v1-order` ships; last prompt change before the vision model (EXP-002) |
 
 ## Roadmap (v2)
 
