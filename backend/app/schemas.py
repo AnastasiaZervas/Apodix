@@ -11,10 +11,11 @@ models emit most reliably); arithmetic checks round to cents in `validate.py`.
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class Category(StrEnum):
@@ -76,6 +77,34 @@ class ReceiptExtraction(BaseModel):
     mydata_mark: str | None = Field(
         default=None, description="myDATA registration number (ΜΑΡΚ) if printed; digits only."
     )
+
+
+class CheckedExtraction(ReceiptExtraction):
+    """A receipt as a person enters it (a correction through the API): times and ΜΑΡΚ must be possible.
+
+    Not on `ReceiptExtraction` itself: that model also re-reads stored predictions to score past experiments,
+    and must take them as they were written. Model output gets the same rules earlier, in the parser
+    (app/llm/parse.py), which drops an impossible value instead of the whole receipt. Validators rather than a
+    `pattern`, so nothing changes in the JSON schema the decoding grammar is built from.
+    """
+
+    @field_validator("issue_time", mode="before")
+    @classmethod
+    def _time_exists(cls, v: object) -> object:
+        """9:05, 09.05 and 09:05:00 become 09:05; a time that cannot exist (10:68) is refused."""
+        if not isinstance(v, str):
+            return v
+        m = re.fullmatch(r"(\d{1,2})[:.](\d{2})(?::\d{2})?", v.strip())
+        if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+            raise ValueError("issue_time must be a time of day, HH:MM from 00:00 to 23:59")
+        return f"{int(m.group(1)):02d}:{m.group(2)}"
+
+    @field_validator("mydata_mark")
+    @classmethod
+    def _mark_shape(cls, v: str | None) -> str | None:
+        if v is not None and not re.fullmatch(r"\d{12,20}", v):
+            raise ValueError("mydata_mark must be 12 to 20 digits")
+        return v
 
 
 # Fields whose correctness decides whether a receipt is usable without review.

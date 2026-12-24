@@ -1,0 +1,100 @@
+# EXP-001 (P1): the receipt is read by an OCR engine on the CPU, then a text model on the GPU
+# turns the transcript into the receipt JSON.
+#
+#   python evals/run_matrix.py --experiment EXP-001 --dry-run   # what would run, in order
+#   python evals/run_matrix.py --experiment EXP-001 --smoke     # 5 dev receipts per stage: checks the plumbing
+#   python evals/run_matrix.py --experiment EXP-001             # everything; rerun the same command to resume
+#
+# Deployment constraint: in production the extraction model and the embedding model
+# (Qwen3-Embedding-0.6B, ~2.1 GiB) share the 8 GB card, so only text models that fit next to it
+# are candidates (budgeted with the larger embedding model, as it is not chosen yet). Three OCR engines run
+# on the CPU and cost no GPU memory; ppocr_el runs on the GPU and adds about 0.7 GiB (measured).
+#   qwen35-08b-text  ~2.3 GiB + embedding = ~4.4 GiB (+ ppocr_el ~5.1)
+#   qwen35-2b-text   ~3.0 GiB + embedding = ~5.1 GiB (+ ppocr_el ~5.8)
+#
+# Stages run in order. A stage with `serve` starts that vLLM profile (docker/vllm/profiles.yaml)
+# and stops it afterwards, so one model is on the GPU at a time. Finished runs are skipped.
+# Reports: evals/reports/runs/EXP-001-<stage>-<dataset>/. `@stage` in params stands for the run
+# ids of that stage (one per dataset): how the text models reuse the OCR transcripts.
+
+experiment: EXP-001
+datasets: [gr_synth_dev, gr_synth_test, sroie, cord]
+workers: 4            # concurrent requests: vLLM batches them; capped to the CPU count minus two
+
+stages:
+  # ── OCR engines on the CPU: page CER on GR-Synth, transcripts kept for the text models ──
+  - id: ocr-tesseract
+    strategy: tesseract            # v1's setting: whole page, --psm 3
+  - id: ocr-tesseract_lines
+    strategy: tesseract_lines      # our segmenter + Tesseract per line
+  - id: ocr-greek_ocr
+    strategy: greek_ocr            # our segmenter + fffoivos/greek-ocr x2 (CPU, requirements-ocr.txt)
+    # One worker: a single receipt peaks at up to 7.4 GB in torch, and three workers together were killed
+    # for running out of memory three times on 2026-12-23. Its threads share one copy of that memory.
+    workers: 1
+    params: {torch_threads: 6}
+  - id: ocr-ppocr_el
+    strategy: ppocr_el             # PP-OCRv5 mobile detector (1,600 px) + official Greek recogniser, GPU
+    runs_on: GPU                   # in this process, no server: its GPU and RAM use go to serving.json too
+    workers: 2                     # one GPU session, shared
+  - id: ocr-ppocr_el_cpu           # the same engine on the CPU: speed per device (same transcripts)
+    strategy: ppocr_el
+    params: {device: cpu}
+    workers: 4
+
+  # ── OCR transcript -> text model ─────────────────────────────────────────────
+  - id: p1-tesseract-qwen35-08b
+    serve: qwen35-08b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-tesseract"}}
+  - id: p1-tesseract_lines-qwen35-08b
+    serve: qwen35-08b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-tesseract_lines"}}
+  - id: p1-greek_ocr-qwen35-08b
+    serve: qwen35-08b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-greek_ocr"}}
+  - id: p1-ppocr_el-qwen35-08b
+    serve: qwen35-08b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-ppocr_el"}}
+  - id: p1-tesseract-qwen35-2b
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-tesseract"}}
+  - id: p1-tesseract_lines-qwen35-2b
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-tesseract_lines"}}
+  - id: p1-greek_ocr-qwen35-2b
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-greek_ocr"}}
+  - id: p1-ppocr_el-qwen35-2b
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    params: {ocr: cached, ocr_settings: {runs: "@ocr-ppocr_el"}}
+
+  # ── Security: one planted line per receipt (evals/attacks.py), on the best OCR's transcripts ──
+  # Report: python evals/injection_report.py EXP-001-sec-injection-qwen35-08b-gr_synth_test ...
+  - id: sec-injection-qwen35-08b
+    serve: qwen35-08b-text
+    strategy: ocr_llm
+    datasets: [gr_synth_test]
+    latency_probe: false           # an attack measurement, not a speed one
+    params: {ocr: injected, ocr_settings: {runs: "@ocr-ppocr_el"}}
+  - id: sec-injection-qwen35-2b
+    serve: qwen35-2b-text
+    strategy: ocr_llm
+    datasets: [gr_synth_test]
+    latency_probe: false           # an attack measurement, not a speed one
+    params: {ocr: injected, ocr_settings: {runs: "@ocr-ppocr_el"}}
+
+  # ── Speed per device: greek_ocr on the GPU (same transcripts as on the CPU). Last on purpose:
+  # torch keeps its CUDA context until the process ends, which would shrink the vLLM servers above.
+  - id: ocr-greek_ocr_gpu
+    strategy: greek_ocr
+    runs_on: GPU
+    params: {device: cuda}
+    workers: 1                     # as on the CPU: one receipt's peak must fit, here in GPU memory

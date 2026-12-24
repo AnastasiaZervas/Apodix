@@ -6,6 +6,8 @@
 
 **Receipt scanning and expense tracking for Greek receipts.**
 
+[![Backend CI (v2)](https://github.com/AnastasiaZervas/Apodix/actions/workflows/backend-v2.yml/badge.svg)](https://github.com/AnastasiaZervas/Apodix/actions/workflows/backend-v2.yml)
+[![Mobile CI (v2)](https://github.com/AnastasiaZervas/Apodix/actions/workflows/mobile-v2.yml/badge.svg)](https://github.com/AnastasiaZervas/Apodix/actions/workflows/mobile-v2.yml)
 [![Android CI (v1)](https://github.com/AnastasiaZervas/Apodix/actions/workflows/android-v1.yml/badge.svg)](https://github.com/AnastasiaZervas/Apodix/actions/workflows/android-v1.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -17,11 +19,11 @@ This repository holds both generations of Apodix. They live together on purpose:
 
 | | Apodix v1 | Apodix v2 |
 |---|---|---|
-| **What** | Offline Android app | Self-hosted AI receipt understanding |
-| **How it reads a receipt** | On-device Tesseract OCR + hand-written rules (regex) | Vision-language models served locally with vLLM on one 8 GB GPU |
+| **What** | Offline Android app | Self-hosted AI receipt understanding, with an Android app that reaches it over WireGuard |
+| **How it reads a receipt** | On-device Tesseract OCR + hand-written rules (regex) | PP-OCRv5 Greek OCR, then a small language model (Qwen3.5-2B, 4-bit) served with vLLM, all on one 8 GB GPU. A vision-language model is the next experiment |
 | **Trust** | Whatever the rules matched | Every field validated (ΑΦΜ checksum, VAT arithmetic, totals) and given a confidence score; uncertain fields go to human review |
-| **Status** | Released, `v1.0.0` | In development |
-| **Folder** | [`v1-android/`](v1-android/) | [`backend/`](backend/), [`evals/`](evals/) |
+| **Status** | Released, `v1.0.0` | Pre-release `v2.0.0-alpha.1`: reading pipeline, API and phone app working end to end |
+| **Folder** | [`v1-android/`](v1-android/) | [`backend/`](backend/), [`evals/`](evals/), [`mobile/`](mobile/), [`docker/`](docker/) |
 
 ## Why a v2
 
@@ -29,32 +31,69 @@ v1 works well on the receipts its rules were written for, but rule-based extract
 
 The choice of model and pipeline is measured, not guessed. Every candidate architecture (OCR + rules, OCR → LLM, end-to-end vision-language model, and a model cross-checked by an independent OCR) is evaluated on the same datasets with the same metrics, with v1's logic as the baseline. The decision is recorded as an architecture decision record (ADR), together with the experiment reports.
 
+## Results at a glance
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks/progress-dark.svg">
+  <img alt="Bar chart: receipts with every critical field right, from v1 to the shipped v2, on three datasets" src="docs/benchmarks/progress-light.svg">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks/fields-dark.svg">
+  <img alt="Heatmap: how often each of the 11 fields is right, per pipeline, on Greek test receipts" src="docs/benchmarks/fields-light.svg">
+</picture>
+
+More charts (damaged photos, accuracy against speed, planted instructions), each with its table: [docs/benchmarks.md](docs/benchmarks.md).
+
 ## Experiments
 
 | ID | Question | Result |
 |---|---|---|
 | [EXP-000](docs/experiments/EXP-000-v1-baseline.md) | How well does v1 read receipts, and why does it fail? | v1 reads 5 of 11 fields. Merchant, date and total are all right on 12 % of synthetic Greek receipts (59 % with perfect OCR), and the total on 2 % of faded photos |
+| [EXP-001](docs/experiments/EXP-001-ocr-then-text-model.md) | P1: OCR, then a small text model on the GPU. Which OCR and which model? | PP-OCRv5 Greek → Qwen3.5-2B, the only pair passing every gate: all critical fields right on 11 % of GR-Synth, 56 % of SROIE, 14 % of CORD; 2.4 s per receipt; no planted instruction gets a receipt approved |
+| [EXP-001b](docs/experiments/EXP-001b-prompt-for-the-winner.md) | Can the prompt fix the winner's errors? | Writing the total before the VAT fields doubles fully correct receipts (11 % → 23 %), totals 52 % → 92 %; a worked example in a rule gets copied into receipts |
+| [EXP-001c](docs/experiments/EXP-001c-settling-the-prompt.md) | Settle the prompt: field order alone, or with a new date rule and salvage? | No established gain (+0.5 points [-2.2, 3.2], paired), so the simpler `extract-v1-order` ships; last prompt change before the vision model (EXP-002) |
+
+## Known limits, from the first test on real receipts
+
+The numbers above come from synthetic Greek receipts, SROIE and CORD. The first receipts photographed with the
+phone app (December 2026) showed what those datasets do not cover:
+
+| Seen | Caught by the checks? | Status |
+|---|---|---|
+| A date printed with a month name (`01 ΟΚΤ.2026`) read as `2026-10-11`: the day taken from the time `11:40` next to it | Yes: the date is not in the receipt text, so it goes to review | Open: GR-Synth prints numeric dates only |
+| Card-terminal slips (POS) are not fiscal receipts: no ΑΦΜ, VAT or ΜΑΡΚ | Yes: the missing ΑΦΜ sends them to review | Open: to be recognised as their own kind |
+| Other numbers written as the ΜΑΡΚ (a card's last digits, a batch number) | No: the ΜΑΡΚ is not a critical field | Fixed: a ΜΑΡΚ shorter than 12 digits is dropped |
+| An impossible time (`10:68`) | No | Fixed: dropped by the parser, refused in a correction |
+| An invoice's net amount written as the total (12.02 instead of 14.90) | Yes: net + VAT ≠ total | Known: the field order costs the VAT fields ([EXP-001b](docs/experiments/EXP-001b-prompt-for-the-winner.md), finding 7) |
+| A taxi receipt's tariff subtotal written as the net amount (6.81 instead of 7.62) | Yes, but the review flag lands on the total, which was right: only critical fields are scored | Open: point a failed sum at the field the other checks do not support |
+| A taxi receipt has two times (trip start and end) and the driver as the business; the start time and a meter line were taken | No | Open: no such layout in GR-Synth |
+
+The two fixes change only how new readings are cleaned (`backend/app/llm/parse.py`); the stored predictions of past
+experiments are scored as they were written.
 
 ## Roadmap (v2)
 
-| Milestone | Scope |
-|---|---|
-| M1 | Backend core: extraction schema, Greek fiscal validators, per-field confidence |
-| M2 | Evaluation harness, datasets, synthetic Greek receipt generator, v1 baseline |
-| M3 | Pipeline strategies and experiment matrix on the GPU |
-| M4 | Serving: vision model and embedding model together on 8 GB, multi-user load test |
-| M5 | Mobile app (Expo, TypeScript) and API |
+| Milestone | Scope | Status |
+|---|---|---|
+| M1 | Backend core: extraction schema, Greek fiscal validators, per-field confidence | Done |
+| M2 | Evaluation harness, datasets, synthetic Greek receipt generator, v1 baseline | Done |
+| M3 | Pipeline strategies and experiment matrix on the GPU | P1 (OCR → text model) done: EXP-001, 001b, 001c. P2 (vision model) and P3 next |
+| M4 | Serving: extraction and embedding models together on 8 GB, multi-user load test | Measured with the text model at 1–3 users; to repeat with the final model |
+| M5 | Mobile app (Expo, TypeScript) and API | Working on a phone over WireGuard (`v2.0.0-alpha.1`) |
+| Phase B | The assistant: embedding choice (EXP-004), search and questions over your receipts (EXP-005) | Planned |
 
 ## Repository layout
 
 ```
 Apodix/
 ├── v1-android/   Apodix v1: Kotlin / Jetpack Compose app (frozen at v1.0.0)
-├── backend/      v2 API and extraction pipeline              (from M1)
-├── evals/        v2 datasets, metrics, experiment runner     (from M2)
-├── docker/       v2 serving (vLLM) and services              (from M3)
-├── mobile/       v2 Expo client                              (from M5)
-└── docs/         v2 architecture, ADRs, experiment reports
+├── backend/      v2 API (FastAPI), extraction pipeline, validators, confidence
+├── evals/        v2 datasets, metrics, experiment runner, reports, benchmark charts
+├── docker/       v2 model serving (vLLM profiles)
+├── scripts/      data download, synthetic receipts, model server start/stop
+├── mobile/       v2 Android app (Expo, React Native, TypeScript)
+└── docs/         experiment reports, benchmarks, runbooks
 ```
 
 ## Development (v2)
@@ -84,6 +123,16 @@ Evaluate a strategy on a dataset. Every run writes a report (`summary.md`, `metr
 ```bash
 .venv/bin/python evals/run_eval.py --strategy oracle --dataset gr_synth_test
 ```
+
+### Run it: the API and the phone app
+
+```bash
+scripts/serve.sh start qwen35-2b-text --reserve-gb 2.6   # the text model on the GPU, room left for the OCR
+cd backend && APODIX_HOST=<WireGuard address> APODIX_API_TOKEN=<token> ../.venv/bin/python -m app.api
+```
+
+The API listens only on the WireGuard address and every request needs the token. Building the Android app (a
+release APK, locally, no cloud account) is described in [`mobile/README.md`](mobile/README.md).
 
 ## Versioning
 

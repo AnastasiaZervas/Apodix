@@ -34,3 +34,10 @@ def test_mask_card_numbers_keeps_last_four():
     assert "4111" not in masked
     assert masked.startswith("VISA ************1234")
     assert "004512" in masked  # short approval codes are not card numbers
+
+
+def test_the_mark_after_its_label_is_not_masked_as_a_card_number():
+    # As the OCR engines read it: Greek or Latin letters, with or without dots and a colon.
+    for label in ("ΜΑΡΚ", "MAPK:", "Μ.Α.Ρ.Κ.:", "mark:"):
+        assert mask_card_numbers(f"{label} 400084955213422") == f"{label} 400084955213422"
+    assert mask_card_numbers("ΚΑΡΤΑ 400084955213422") == "ΚΑΡΤΑ ***********3422"  # no label: masked

@@ -1,0 +1,77 @@
+{
+  "run_id": "EXP-001-ocr-ppocr_el-latency",
+  "created_utc": "2026-12-23T18:24:04+00:00",
+  "git": {
+    "commit": "e5e1fcb01602d96c9cd9d3ae17fd78389a245e9b",
+    "dirty": false
+  },
+  "dataset": {
+    "currency": "EUR",
+    "fonts": {
+      "DejaVuSansMono-Bold.ttf": "2964f6dac8e6e9d7",
+      "DejaVuSansMono.ttf": "0f5db4f1749979d9",
+      "FreeMonoBold.ttf": "30b4b98748839431",
+      "NimbusMonoPS-Bold.otf": "f036d05d2168c7f7"
+    },
+    "generator_version": "1.0",
+    "name": "gr_synth_test",
+    "receipts": 100,
+    "reference_date": "2026-12-01",
+    "samples": 400,
+    "scored_fields": [
+      "merchant_name",
+      "merchant_vat_id",
+      "issue_date",
+      "issue_time",
+      "items",
+      "vat_breakdown",
+      "net_total",
+      "vat_total",
+      "total",
+      "payment_method",
+      "mydata_mark"
+    ],
+    "seed": 2000,
+    "severities": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "task": "receipt_kie"
+  },
+  "predictor": {
+    "name": "ppocr_el",
+    "det": {
+      "repo": "PaddlePaddle/PP-OCRv5_mobile_det_onnx",
+      "revision": "e6f4fa85f00e168c862bc462aebca69eef9b3d3d",
+      "max_side": 1600
+    },
+    "rec": {
+      "repo": "PaddlePaddle/el_PP-OCRv5_mobile_rec_onnx",
+      "revision": "8152b89d2ee0e1d4c92decab75fe75e5e3d836b6"
+    },
+    "runtime": "rapidocr+onnxruntime",
+    "device": "cuda",
+    "line_grouping": 0.5,
+    "gpu_mem_limit": 2147483648
+  },
+  "params": {
+    "limit": null,
+    "workers": 1
+  },
+  "environment": {
+    "python": "3.11.2",
+    "platform": "Linux-6.1.0-59-amd64-x86_64-with-glibc2.36",
+    "hardware": {
+      "cpu": "12th Gen Intel(R) Core(TM) i7-12700K",
+      "cpu_count": 20,
+      "ram_gb": 15.4,
+      "gpu": {
+        "name": "NVIDIA GeForce RTX 3070 Ti",
+        "driver": "595.112.13",
+        "memory": "8192 MiB"
+      }
+    }
+  }
+}

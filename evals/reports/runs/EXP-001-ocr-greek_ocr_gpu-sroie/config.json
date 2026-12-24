@@ -1,0 +1,57 @@
+{
+  "run_id": "EXP-001-ocr-greek_ocr_gpu-sroie",
+  "created_utc": "2026-12-23T20:18:23+00:00",
+  "git": {
+    "commit": "e5e1fcb01602d96c9cd9d3ae17fd78389a245e9b",
+    "dirty": false
+  },
+  "dataset": {
+    "conversion_stats": {},
+    "currency": "MYR",
+    "license": "ICDAR 2019 SROIE terms (research use); dataset card states CC-BY-2.0",
+    "name": "sroie",
+    "repo": "rth/sroie-2019-v2",
+    "revision": "ede4bd3cd7e687bd5580d0e3f52cda1b4e9bac1c",
+    "samples": 347,
+    "scored_fields": [
+      "merchant_name",
+      "issue_date",
+      "total"
+    ],
+    "split": "test",
+    "task": "receipt_kie"
+  },
+  "predictor": {
+    "name": "greek_ocr",
+    "model": "fffoivos/greek-ocr/x2",
+    "revision": "2a7810267f876edff9ab7fb483efb8eb0ea1bdea",
+    "toolkit": "0.1.0",
+    "toolkit_commit": "4716dd244c7f05deb22b220beab3cb15ee079ec2",
+    "segmenter": "projection-v2",
+    "line_height": 48,
+    "device": "cuda",
+    "torch_threads": 2,
+    "max_batch_width": 8192,
+    "max_strip_width": 6000,
+    "max_pixels": 4000000,
+    "onednn": false
+  },
+  "params": {
+    "limit": null,
+    "workers": 1
+  },
+  "environment": {
+    "python": "3.11.2",
+    "platform": "Linux-6.1.0-59-amd64-x86_64-with-glibc2.36",
+    "hardware": {
+      "cpu": "12th Gen Intel(R) Core(TM) i7-12700K",
+      "cpu_count": 20,
+      "ram_gb": 15.4,
+      "gpu": {
+        "name": "NVIDIA GeForce RTX 3070 Ti",
+        "driver": "595.112.13",
+        "memory": "8192 MiB"
+      }
+    }
+  }
+}

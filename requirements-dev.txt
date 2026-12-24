@@ -15,7 +15,10 @@ pillow>=10.4
 pyarrow>=17
 pyyaml>=6
 rapidfuzz>=3.9
+matplotlib>=3.9        # benchmark charts (evals/plot_benchmarks.py)
 
 # Tests / tooling
 pytest>=8.3
+hypothesis>=6.100       # property-based tests (backend/tests/test_properties.py)
+jsonschema>=4.22
 ruff>=0.6
