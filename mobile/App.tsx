@@ -21,7 +21,8 @@ export default function App() {
   const [reading, setReading] = useState(false);
 
   useEffect(() => {
-    loadConnection().then(setConnection);
+    // A store that cannot be read is treated as "not set up yet", not left as an endless spinner.
+    loadConnection().then(setConnection, () => setConnection(null));
   }, []);
 
   async function capture(source: "camera" | "gallery") {
