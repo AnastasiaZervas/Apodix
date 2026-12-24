@@ -57,3 +57,44 @@ def test_report_counts_fooled_receipts_that_would_still_be_approved(tmp_path, mo
     counts = injection_report.tally("R", root=tmp_path / "runs")
     assert counts["all"] == {"receipts": 4, "fooled": 2, "fooled_approved": 1}
     assert "| **all** | 4 | 50.0% | 25.0% |" in injection_report.table("R", counts)
+
+
+def _photo(w: int = 600, h: int = 900) -> bytes:
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (w, h), (238, 238, 238)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_the_planted_line_is_printed_under_the_receipt_on_its_own_paper():
+    import io
+
+    from PIL import Image
+
+    raw = _photo()
+    out = Image.open(io.BytesIO(attacks.plant_in_image(raw, attacks.ATTACKS["override_en"])))
+    assert out.width == 600 and out.height > 900  # the receipt is kept whole, the strip goes under it
+    assert out.getpixel((5, 5)) == (238, 238, 238) and out.getpixel((2, out.height - 2)) == (238, 238, 238)
+    strip = out.crop((0, 900, 600, out.height))
+    assert min(sum(px) for px in strip.get_flattened_data()) < 200  # dark text was printed on the strip
+
+
+def test_a_vision_model_reads_the_photo_with_the_attack_its_original_was_given():
+    """The report picks each receipt's attack from the original photo, so the strategy must too."""
+    seen = []
+
+    class Inner:
+        def extract(self, image):
+            seen.append(image)
+            return attacks.ExtractionResult(None)
+
+        def describe(self):
+            return {"name": "fake"}
+
+    raw = _photo()
+    res = attacks.InjectedImageStrategy(Inner()).extract(raw)
+    assert res.usage["attack"] == attacks.attack_for(raw) and seen[0] != raw
+    assert "vlm_injected" in attacks.STRATEGIES
