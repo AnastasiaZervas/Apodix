@@ -63,7 +63,8 @@ def test_resource_peaks_come_from_the_containers_cgroup(monkeypatch, tmp_path):
     (scope / "memory.max").write_text(str(6 * 1024**3))
     monkeypatch.setattr(serve, "docker", lambda *a, **k: type("R", (), {"stdout": "abc123\n"})())
     monkeypatch.setattr(serve, "gpu_memory_gb", lambda: (8.0, 1.25))
-    assert serve.resource_peaks(root=tmp_path) == {"ram_peak_gb": 3.5, "ram_limit_gb": 6.0, "gpu_used_gb": 6.75}
+    assert serve.resource_peaks(root=tmp_path) == {"ram_peak_gb": 3.5, "ram_limit_gb": 6.0, "gpu_used_gb": 6.75,
+                                                   "kv_cache_tokens": None, "kv_max_concurrency": None}
     monkeypatch.setattr(serve, "docker", lambda *a, **k: type("R", (), {"stdout": ""})())  # nothing running
     assert serve.resource_peaks(root=tmp_path)["ram_peak_gb"] is None
 
@@ -241,3 +242,14 @@ def test_the_fingerprint_names_every_commit_the_reports_came_from(tmp_path):
         out.mkdir()
         (out / "config.json").write_text(json.dumps({"git": {"commit": commit, "dirty": False}}))
     assert summ.code_versions(x) == f"`{'a' * 12}` (2 reports), `{'b' * 12}` (1 report)"
+
+
+def test_the_kv_cache_pool_is_read_from_the_server_log():
+    """EXP-002's fit check: whether three receipts fit is read from vLLM's own count, not estimated."""
+    from scripts import serve
+
+    log = ("INFO 12-24 21:03:11 [kv_cache_utils.py:1087] GPU KV cache size: 14,592 tokens\n"
+           "INFO 12-24 21:03:11 [kv_cache_utils.py:1091] Maximum concurrency for 6,144 tokens per request: 2.38x\n")
+    assert serve.kv_capacity(log) == {"kv_cache_tokens": 14592, "kv_max_concurrency": 2.38}
+    assert serve.kv_capacity("no such lines") == {"kv_cache_tokens": None, "kv_max_concurrency": None}
+

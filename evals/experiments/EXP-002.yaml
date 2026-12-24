@@ -1,0 +1,35 @@
+# EXP-002 (P2): the photo straight into a vision-language model, no OCR anywhere.
+#
+#   python evals/run_matrix.py --experiment EXP-002 --dry-run
+#   python evals/run_matrix.py --experiment EXP-002 --smoke --reserve-gb 2.8     # the fit check
+#   python evals/run_matrix.py --experiment EXP-002 --reserve-gb 2.8
+#
+# --reserve-gb 2.8 keeps what production keeps free beside the vision model: the desktop (0.5) and the
+# embedding model of the assistant (2.26 GB, measured by the CONFIRM run), so each server gets about 4.9 GB,
+# as it would in production. Every stage gets EXP-001's winning prompt (extract-v1-order, salvage off): the only
+# change from P1 is the reader. Decision rule: docs/experiments/EXP-002-vision-model.md, written before any result.
+
+experiment: EXP-002
+datasets: [gr_synth_dev, gr_synth_test, sroie, cord]
+workers: 4
+
+stages:
+  - id: p2-qwen35-08b                # Qwen3.5-0.8B, bf16: the same model family as P1's text model
+    serve: qwen35-08b
+    strategy: vlm
+    params: {prompt: extract-v1-order}
+  - id: p2-qwen35-2b                 # Qwen3.5-2B AWQ: P1's winner, with its vision encoder switched on
+    serve: qwen35-2b
+    strategy: vlm
+    params: {prompt: extract-v1-order}
+  - id: p2-minicpm-v46               # MiniCPM-V 4.6: Qwen3.5-0.8B with a stronger vision encoder (SigLIP2)
+    serve: minicpm-v46
+    strategy: vlm
+    params: {prompt: extract-v1-order}
+  - id: p2-qwen3vl-2b                # Qwen3-VL-2B AWQ: the previous Qwen vision line, KV in every layer
+    serve: qwen3vl-2b-awq
+    strategy: vlm
+    params: {prompt: extract-v1-order}
+
+  # Security stages (planted lines drawn into the photo) are added with the image attack, before the full run:
+  # see "Before the full run" in the experiment document.

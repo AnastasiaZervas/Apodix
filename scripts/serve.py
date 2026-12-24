@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -178,11 +179,28 @@ def _cgroup_file(container_id: str, name: str, root: Path = CGROUP_ROOT) -> Path
     return None
 
 
+_KV_TOKENS_RE = re.compile(r"GPU KV cache size:\s*([\d,]+)\s*tokens")
+_KV_CONCURRENCY_RE = re.compile(r"Maximum concurrency for\s*([\d,]+)\s*tokens per request:\s*([\d.]+)x")
+
+
+def kv_capacity(log: str) -> dict[str, Any]:
+    """The KV cache pool vLLM reserved, from its start-up log: how many tokens fit, and how many requests of
+    the maximum length at once. The pool is shared, so typical receipts (about half the maximum) fit more."""
+    out: dict[str, Any] = {"kv_cache_tokens": None, "kv_max_concurrency": None}
+    if m := _KV_TOKENS_RE.findall(log):
+        out["kv_cache_tokens"] = int(m[-1].replace(",", ""))
+    if m := _KV_CONCURRENCY_RE.findall(log):
+        out["kv_max_concurrency"] = float(m[-1][1])
+    return out
+
+
 def resource_peaks(root: Path = CGROUP_ROOT) -> dict[str, Any]:
-    """What the running server really used: peak RAM of its container (the kernel's own record)
-    and GPU memory in use (vLLM allocates its share up front, so in use is the peak).
+    """What the running server really used: peak RAM of its container (the kernel's own record),
+    GPU memory in use (vLLM allocates its share up front, so in use is the peak) and its KV cache pool.
     Best effort: missing numbers are None, never an error."""
     out: dict[str, Any] = {"ram_peak_gb": None, "ram_limit_gb": None, "gpu_used_gb": None}
+    logs = docker("logs", CONTAINER, check=False)
+    out |= kv_capacity((getattr(logs, "stdout", "") or "") + (getattr(logs, "stderr", "") or ""))
     cid = docker("inspect", "-f", "{{.Id}}", CONTAINER, check=False).stdout.strip()
     for key, name in (("ram_peak_gb", "memory.peak"), ("ram_limit_gb", "memory.max")):
         f = _cgroup_file(cid, name, root) if cid else None
