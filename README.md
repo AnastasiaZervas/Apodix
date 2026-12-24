@@ -52,6 +52,22 @@ More charts (damaged photos, accuracy against speed, planted instructions), each
 | [EXP-001b](docs/experiments/EXP-001b-prompt-for-the-winner.md) | Can the prompt fix the winner's errors? | Writing the total before the VAT fields doubles fully correct receipts (11 % → 23 %), totals 52 % → 92 %; a worked example in a rule gets copied into receipts |
 | [EXP-001c](docs/experiments/EXP-001c-settling-the-prompt.md) | Settle the prompt: field order alone, or with a new date rule and salvage? | No established gain (+0.5 points [-2.2, 3.2], paired), so the simpler `extract-v1-order` ships; last prompt change before the vision model (EXP-002) |
 
+## Known limits, from the first test on real receipts
+
+The numbers above come from synthetic Greek receipts, SROIE and CORD. The first receipts photographed with the
+phone app (December 2026) showed what those datasets do not cover:
+
+| Seen | Caught by the checks? | Status |
+|---|---|---|
+| A date printed with a month name (`01 ΟΚΤ.2026`) read as `2026-10-11`: the day taken from the time `11:40` next to it | Yes: the date is not in the receipt text, so it goes to review | Open: GR-Synth prints numeric dates only |
+| Card-terminal slips (POS) are not fiscal receipts: no ΑΦΜ, VAT or ΜΑΡΚ | Yes: the missing ΑΦΜ sends them to review | Open: to be recognised as their own kind |
+| Other numbers written as the ΜΑΡΚ (a card's last digits, a batch number) | No: the ΜΑΡΚ is not a critical field | Fixed: a ΜΑΡΚ shorter than 12 digits is dropped |
+| An impossible time (`10:68`) | No | Fixed: dropped by the parser, refused in a correction |
+| An invoice's net amount written as the total (12.02 instead of 14.90) | Yes: net + VAT ≠ total | Known: the field order costs the VAT fields ([EXP-001b](docs/experiments/EXP-001b-prompt-for-the-winner.md), finding 7) |
+
+The two fixes change only how new readings are cleaned (`backend/app/llm/parse.py`); the stored predictions of past
+experiments are scored as they were written.
+
 ## Roadmap (v2)
 
 | Milestone | Scope |
