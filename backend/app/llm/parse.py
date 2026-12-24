@@ -24,6 +24,11 @@ _THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
 _FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 _DMY_RE = re.compile(r"^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2}|\d{4})$")
 _TIME_RE = re.compile(r"^(\d{1,2})[:.](\d{2})(?::\d{2})?$")
+VALID_TIME_RE = re.compile(r"([01]\d|2[0-3]):[0-5]\d")  # HH:MM that exists
+# A myDATA ΜΑΡΚ is a long number: 15 digits on receipts today (4000…). A short one is something else the
+# model picked up: a batch number, the last digits of a card. The range leaves room for longer ΜΑΡΚ later.
+MARK_DIGITS = (12, 20)
+MARK_RE = re.compile(rf"\d{{{MARK_DIGITS[0]},{MARK_DIGITS[1]}}}")
 
 AMOUNT_KEYS = ("net_total", "vat_total", "total")
 
@@ -77,7 +82,8 @@ def _time(v: Any) -> Any:
 
 
 def coerce(data: dict[str, Any], repairs: list[str]) -> dict[str, Any]:
-    """Mechanical fixes that do not change meaning. Every fix applied is recorded in `repairs`."""
+    """Mechanical fixes that do not change meaning, and values that cannot exist dropped to null (a time of
+    10:68, a ΜΑΡΚ of four digits). Every fix applied is recorded in `repairs`."""
     out = dict(data)
     known = set(ReceiptExtraction.model_fields)
     extra = sorted(set(out) - known)
@@ -109,11 +115,17 @@ def coerce(data: dict[str, Any], repairs: list[str]) -> dict[str, Any]:
             repairs.append("merchant_vat_id normalised")
     if isinstance(out.get("mydata_mark"), str | int):
         digits = re.sub(r"\D", "", str(out["mydata_mark"]))
+        if digits and not MARK_RE.fullmatch(digits):
+            repairs.append(f"dropped mydata_mark {digits!r}: a ΜΑΡΚ has {MARK_DIGITS[0]}-{MARK_DIGITS[1]} digits")
+            digits = ""
         out["mydata_mark"] = digits or None
     if "issue_date" in out:
         out["issue_date"] = _date(out["issue_date"])
     if "issue_time" in out:
         out["issue_time"] = _time(out["issue_time"])
+        if isinstance(out["issue_time"], str) and not VALID_TIME_RE.fullmatch(out["issue_time"]):
+            repairs.append(f"dropped impossible issue_time {out['issue_time']!r}")
+            out["issue_time"] = None
     for k in ("payment_method", "category"):
         if isinstance(out.get(k), str):
             out[k] = out[k].strip().lower() or None

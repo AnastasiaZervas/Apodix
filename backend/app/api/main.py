@@ -28,7 +28,7 @@ from app.api.db import Receipt, make_session_factory
 from app.api.reader import Reader, clean_photo
 from app.api.settings import Settings
 from app.pipeline.confidence import ConfidenceReport, assess
-from app.schemas import ReceiptExtraction
+from app.schemas import CheckedExtraction, ReceiptExtraction
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -159,11 +159,16 @@ def create_app(settings: Settings | None = None, reader: Reader | None = None) -
     @app.patch("/v1/receipts/{receipt_id}", dependencies=[Depends(authorised)])
     def correct(receipt_id: str, patch: ReceiptPatch) -> ReceiptOut:
         r = get(receipt_id)
-        merged = {**(r.corrected or r.extraction or {}), **patch.fields}
         try:
+            # Only what the person typed is checked (a time and ΜΑΡΚ that can exist) and normalised (9:05 -> 09:05);
+            # the rest of a stored reading is taken as it is.
+            typed = CheckedExtraction.model_validate(patch.fields).model_dump(mode="json")
+            merged = {**(r.corrected or r.extraction or {}), **patch.fields,
+                      **{k: typed[k] for k in patch.fields if k in typed}}
             extraction = ReceiptExtraction.model_validate(merged)
         except ValidationError as exc:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, exc.errors(include_url=False)) from exc
+            detail = exc.errors(include_url=False, include_context=False)  # the context holds exceptions, not JSON
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail) from exc
         report = assess(extraction, ocr_text=r.ocr_text)  # the checks run again on the corrected receipt
         if patch.fields:
             r.corrected = extraction.model_dump(mode="json")

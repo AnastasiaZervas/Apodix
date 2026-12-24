@@ -28,13 +28,13 @@ def test_parse_fenced_and_think_block(good_receipt):
 def test_parse_greek_formats_are_repaired():
     p = parse_extraction(json.dumps({
         "merchant_name": "ΣΚΛΑΒΕΝΙΤΗΣ", "merchant_vat_id": "EL 094014201", "issue_date": "18/12/26",
-        "issue_time": "9:05", "total": "11,20", "payment_method": "Card", "mydata_mark": "ΜΑΡΚ 400001",
+        "issue_time": "9:05", "total": "11,20", "payment_method": "Card", "mydata_mark": "ΜΑΡΚ 400014322987063",
         "vat_breakdown": [{"rate": "24%", "net": "5,00", "vat": "1,20"}], "items": None, "confidence": 0.9,
     }))
     e = p.extraction
     assert p.error is None
     assert e.merchant_vat_id == "094014201" and str(e.issue_date) == "2026-12-18" and e.issue_time == "09:05"
-    assert e.total == 11.20 and e.payment_method == "card" and e.mydata_mark == "400001"
+    assert e.total == 11.20 and e.payment_method == "card" and e.mydata_mark == "400014322987063"
     assert e.vat_breakdown[0].rate == 24 and e.vat_breakdown[0].net == 5.0 and e.items == []
     assert any("unknown keys" in r for r in p.repairs)
 
@@ -246,3 +246,40 @@ def test_unknown_setting_is_an_error():
 
 def test_public_config_hides_api_key():
     assert "api_key" not in LlmConfig(model="m", api_key="secret").public()
+
+
+@pytest.mark.parametrize("time, kept", [("10:68", None), ("24:05", None), ("ΩΡΑ", None), ("9:05", "09:05"),
+                                        ("23:59", "23:59")])
+def test_a_time_that_cannot_exist_is_dropped_not_the_receipt(time, kept):
+    """Found on a real invoice: the model wrote 10:68. The time goes, the rest of the receipt stays."""
+    p = parse_extraction(json.dumps({"total": 14.9, "issue_time": time}))
+    assert p.extraction is not None and p.extraction.issue_time == kept and p.extraction.total == 14.9
+    assert (kept is None) == any("issue_time" in r for r in p.repairs)
+
+
+@pytest.mark.parametrize("mark, kept", [("1271", None), ("000421", None), ("917", None),
+                                        ("400014322987063", "400014322987063"),
+                                        ("M.AP.K: 400014322987063", "400014322987063")])
+def test_a_number_too_short_for_a_mark_is_dropped(mark, kept):
+    """Found on real card slips: the last digits of the card and the batch number ended up as the ΜΑΡΚ."""
+    p = parse_extraction(json.dumps({"total": 24.9, "mydata_mark": mark}))
+    assert p.extraction is not None and p.extraction.mydata_mark == kept and p.extraction.total == 24.9
+
+
+def test_a_person_cannot_enter_an_impossible_time_or_mark_but_stored_predictions_still_load():
+    """Corrections go through CheckedExtraction; ReceiptExtraction must still read past runs as written."""
+    from app.schemas import CheckedExtraction, ReceiptExtraction
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        CheckedExtraction(issue_time="10:68")
+    with pytest.raises(ValidationError):
+        CheckedExtraction(mydata_mark="1271")
+    assert CheckedExtraction(issue_time="9:05", mydata_mark="400014322987063").issue_time == "09:05"
+    assert ReceiptExtraction(issue_time="10:68", mydata_mark="1271").mydata_mark == "1271"  # a past prediction
+
+
+def test_the_grammar_stays_permissive_so_the_model_is_not_forced_to_invent_digits():
+    props = guided_schema()["properties"]
+    mark = next(o for o in props["mydata_mark"]["anyOf"] if o.get("type") == "string")
+    assert mark["pattern"] == r"^\d{1,20}$"
