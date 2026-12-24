@@ -129,8 +129,9 @@ guard holds for every stage (none is below the control on SROIE or CORD).
 
 1. **The field order is the fix.** With v1's wording and only the total moved before the VAT fields, totals go
    from 52.0 % to 92.2 % and fully correct receipts double. Paired against the control (added after the run):
-   +11.5 points [7.5, 15.8]; 47 receipts right only with the order, 1 right only without it. The other fields
-   do not move, as expected. The order costs no time.
+   +11.5 points [7.5, 15.8]; 47 receipts right only with the order, 1 right only without it. The other critical
+   fields do not move. The order costs no time. *Correction (2026-12-24): the non-critical VAT fields do move,
+   see finding 7.*
 2. **A worked example in a rule is copied.** v2's date rule (`13-09-2026` … `2026-09-13`) made the 2B model
    write that month or that whole date into unrelated receipts: printed `01/07/26` came out `2026-09-13`,
    `05-10-2025` came out `2025-09-05`. Paired against the field-order stage, v2's date accuracy is 9.0 points
@@ -147,7 +148,14 @@ guard holds for every stage (none is below the control on SROIE or CORD).
    critical, it leads (36.8 %); on Greek receipts it is far behind. It is also steered by planted
    instructions far more often (40.0 % against 6.8 %), though none would be approved.
 6. **The ΜΑΡΚ fix works:** 78.6 % in the control, from 0 % in EXP-001.
-
+7. **Correction, found on 2026-12-24 while drawing the field heatmap: the order costs the VAT fields.** Paired
+   against the control on GR-Synth test, `extract-v1-order` writes the VAT lines right 15.8 points less often
+   [-21.0, -10.8] (66.2 % → 50.5 %), the VAT total 19.5 points less [-25.8, -13.0] (58.5 % → 39.0 %) and the net
+   amount 13.0 points less [-18.8, -7.5] (17.8 % → 4.8 %). These fields are not critical, so the decision rule
+   (all critical fields right) is unchanged, and finding 1's "the other fields do not move" was wrong for them.
+   They matter all the same: the VAT arithmetic checks, which catch a fake total, need them. A likely reason, not
+   tested: written after the total, the VAT fields are fitted to it instead of read from the receipt. Followed up
+   in [EXP-001c](EXP-001c-settling-the-prompt.md#findings); to be weighed in the next experiment's rule.
 #### Security
 
 ##### `EXP-001b-sec-injection-2b-v2-salvage-gr_synth_test`
@@ -247,3 +255,4 @@ Measured on: 12th Gen Intel(R) Core(TM) i7-12700K (20 threads), 15.4 GB RAM, NVI
 | 2026-12-23 | Experiment defined after the EXP-001 analysis; decision rule written before any run. |
 | 2026-12-23 | Smoke test: 8 stages pass; the grammar writes the fields in the version's order. |
 | 2026-12-23 | Full run: the field order doubles fully correct receipts; v2's date rule is copied as an example; the tie between order and v2 is not settled by the rule and goes to EXP-001c. |
+| 2026-12-24 | Correction: the field order costs the non-critical VAT fields 13–20 points (finding 7); the decision is unchanged. |
