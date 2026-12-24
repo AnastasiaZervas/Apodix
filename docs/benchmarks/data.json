@@ -1,0 +1,435 @@
+{
+ "progress": [
+  {
+   "label": "v1: rules on Tesseract text",
+   "run": "P0-regex_v1",
+   "role": "past",
+   "datasets": {
+    "gr_synth_test": {
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.0,
+     "n": 400
+    },
+    "sroie": {
+     "value": 0.07492795389048991,
+     "low": 0.04899135446685879,
+     "high": 0.1037463976945245,
+     "n": 347
+    },
+    "cord": {
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.0,
+     "n": 95
+    }
+   }
+  },
+  {
+   "label": "EXP-001: PP-OCRv5 → Qwen3.5-2B",
+   "run": "EXP-001-p1-ppocr_el-qwen35-2b",
+   "role": "past",
+   "datasets": {
+    "gr_synth_test": {
+     "value": 0.11,
+     "low": 0.07,
+     "high": 0.155,
+     "n": 400
+    },
+    "sroie": {
+     "value": 0.5619596541786743,
+     "low": 0.5072046109510087,
+     "high": 0.6109510086455331,
+     "n": 347
+    },
+    "cord": {
+     "value": 0.1368421052631579,
+     "low": 0.07368421052631578,
+     "high": 0.21052631578947367,
+     "n": 95
+    }
+   }
+  },
+  {
+   "label": "EXP-001b/c: total before VAT (shipped)",
+   "run": "EXP-001c-p1-2b-order",
+   "role": "shipped",
+   "datasets": {
+    "gr_synth_test": {
+     "value": 0.225,
+     "low": 0.1675,
+     "high": 0.285,
+     "n": 400
+    },
+    "sroie": {
+     "value": 0.659942363112392,
+     "low": 0.6051873198847262,
+     "high": 0.7089337175792507,
+     "n": 347
+    },
+    "cord": {
+     "value": 0.14736842105263157,
+     "low": 0.08421052631578947,
+     "high": 0.22105263157894736,
+     "n": 95
+    }
+   }
+  },
+  {
+   "label": "EXP-001c: + date rule, salvage (no gain)",
+   "run": "EXP-001c-p1-2b-v3-salvage",
+   "role": "rejected",
+   "datasets": {
+    "gr_synth_test": {
+     "value": 0.23,
+     "low": 0.17,
+     "high": 0.2925,
+     "n": 400
+    },
+    "sroie": {
+     "value": 0.6455331412103746,
+     "low": 0.590778097982709,
+     "high": 0.6945244956772334,
+     "n": 347
+    },
+    "cord": {
+     "value": 0.15789473684210525,
+     "low": 0.08421052631578947,
+     "high": 0.23157894736842105,
+     "n": 95
+    }
+   }
+  }
+ ],
+ "fields": [
+  {
+   "label": "v1: rules on Tesseract text",
+   "run": "P0-regex_v1",
+   "values": {
+    "merchant_name": 0.1475,
+    "merchant_vat_id": null,
+    "issue_date": 0.57,
+    "total": 0.5,
+    "issue_time": null,
+    "items": 0.0025,
+    "vat_breakdown": null,
+    "net_total": null,
+    "vat_total": null,
+    "payment_method": 0.5525,
+    "mydata_mark": null
+   }
+  },
+  {
+   "label": "Tesseract → 2B",
+   "run": "EXP-001-p1-tesseract-qwen35-2b",
+   "values": {
+    "merchant_name": 0.375,
+    "merchant_vat_id": 0.485,
+    "issue_date": 0.57,
+    "total": 0.3375,
+    "issue_time": 0.6566,
+    "items": 0.0525,
+    "vat_breakdown": 0.3425,
+    "net_total": 0.1175,
+    "vat_total": 0.2925,
+    "payment_method": 0.635,
+    "mydata_mark": null
+   }
+  },
+  {
+   "label": "Tesseract by line → 2B",
+   "run": "EXP-001-p1-tesseract_lines-qwen35-2b",
+   "values": {
+    "merchant_name": 0.3275,
+    "merchant_vat_id": 0.4575,
+    "issue_date": 0.6975,
+    "total": 0.4525,
+    "issue_time": 0.8599,
+    "items": 0.08,
+    "vat_breakdown": 0.41,
+    "net_total": 0.13,
+    "vat_total": 0.41,
+    "payment_method": 0.8675,
+    "mydata_mark": null
+   }
+  },
+  {
+   "label": "Greek line OCR → 2B",
+   "run": "EXP-001-p1-greek_ocr-qwen35-2b",
+   "values": {
+    "merchant_name": 0.6675,
+    "merchant_vat_id": 0.8525,
+    "issue_date": 0.535,
+    "total": 0.4925,
+    "issue_time": 0.717,
+    "items": 0.18,
+    "vat_breakdown": 0.705,
+    "net_total": 0.195,
+    "vat_total": 0.575,
+    "payment_method": 0.905,
+    "mydata_mark": null
+   }
+  },
+  {
+   "label": "PP-OCRv5 → 2B (EXP-001 winner)",
+   "run": "EXP-001-p1-ppocr_el-qwen35-2b",
+   "values": {
+    "merchant_name": 0.4625,
+    "merchant_vat_id": 0.765,
+    "issue_date": 0.5575,
+    "total": 0.5175,
+    "issue_time": 0.728,
+    "items": 0.095,
+    "vat_breakdown": 0.6625,
+    "net_total": 0.1775,
+    "vat_total": 0.5725,
+    "payment_method": 0.9,
+    "mydata_mark": null
+   }
+  },
+  {
+   "label": "PP-OCRv5 → 2B, total first (shipped)",
+   "run": "EXP-001c-p1-2b-order",
+   "values": {
+    "merchant_name": 0.47,
+    "merchant_vat_id": 0.765,
+    "issue_date": 0.54,
+    "total": 0.9225,
+    "issue_time": 0.728,
+    "items": 0.1075,
+    "vat_breakdown": 0.5,
+    "net_total": 0.05,
+    "vat_total": 0.39,
+    "payment_method": 0.9725,
+    "mydata_mark": 0.5714
+   }
+  }
+ ],
+ "levels": {
+  "v2_total": [
+   {
+    "value": 1.0,
+    "low": 1.0,
+    "high": 1.0,
+    "n": 100
+   },
+   {
+    "value": 1.0,
+    "low": 1.0,
+    "high": 1.0,
+    "n": 100
+   },
+   {
+    "value": 0.93,
+    "low": 0.88,
+    "high": 0.97,
+    "n": 100
+   },
+   {
+    "value": 0.76,
+    "low": 0.67,
+    "high": 0.84,
+    "n": 100
+   }
+  ],
+  "v1_total": [
+   {
+    "value": 0.83,
+    "low": 0.75,
+    "high": 0.9,
+    "n": 100
+   },
+   {
+    "value": 0.78,
+    "low": 0.69,
+    "high": 0.86,
+    "n": 100
+   },
+   {
+    "value": 0.37,
+    "low": 0.27,
+    "high": 0.46,
+    "n": 100
+   },
+   {
+    "value": 0.02,
+    "low": 0.0,
+    "high": 0.05,
+    "n": 100
+   }
+  ],
+  "v2_all": [
+   {
+    "value": 0.23,
+    "low": 0.15,
+    "high": 0.31,
+    "n": 100
+   },
+   {
+    "value": 0.33,
+    "low": 0.24,
+    "high": 0.42,
+    "n": 100
+   },
+   {
+    "value": 0.28,
+    "low": 0.19,
+    "high": 0.37,
+    "n": 100
+   },
+   {
+    "value": 0.06,
+    "low": 0.02,
+    "high": 0.11,
+    "n": 100
+   }
+  ]
+ },
+ "speed": [
+  {
+   "label": "Tesseract → 0.8B",
+   "run": "EXP-001-p1-tesseract-qwen35-08b",
+   "model": "0.8B",
+   "ocr": "tesseract",
+   "p50_s": 2.078,
+   "all_critical": 0.085,
+   "passed": false
+  },
+  {
+   "label": "Tesseract by line → 0.8B",
+   "run": "EXP-001-p1-tesseract_lines-qwen35-08b",
+   "model": "0.8B",
+   "ocr": "tesseract_lines",
+   "p50_s": 6.222,
+   "all_critical": 0.065,
+   "passed": false
+  },
+  {
+   "label": "Greek line OCR → 0.8B",
+   "run": "EXP-001-p1-greek_ocr-qwen35-08b",
+   "model": "0.8B",
+   "ocr": "greek_ocr",
+   "p50_s": 5.09,
+   "all_critical": 0.1225,
+   "passed": false
+  },
+  {
+   "label": "PP-OCRv5 → 0.8B",
+   "run": "EXP-001-p1-ppocr_el-qwen35-08b",
+   "model": "0.8B",
+   "ocr": "ppocr_el",
+   "p50_s": 1.795,
+   "all_critical": 0.0725,
+   "passed": false
+  },
+  {
+   "label": "Tesseract → 2B",
+   "run": "EXP-001-p1-tesseract-qwen35-2b",
+   "model": "2B",
+   "ocr": "tesseract",
+   "p50_s": 2.457,
+   "all_critical": 0.115,
+   "passed": false
+  },
+  {
+   "label": "Tesseract by line → 2B",
+   "run": "EXP-001-p1-tesseract_lines-qwen35-2b",
+   "model": "2B",
+   "ocr": "tesseract_lines",
+   "p50_s": 6.199,
+   "all_critical": 0.1025,
+   "passed": false
+  },
+  {
+   "label": "Greek line OCR → 2B",
+   "run": "EXP-001-p1-greek_ocr-qwen35-2b",
+   "model": "2B",
+   "ocr": "greek_ocr",
+   "p50_s": 5.486,
+   "all_critical": 0.19,
+   "passed": false
+  },
+  {
+   "label": "PP-OCRv5 → 2B",
+   "run": "EXP-001-p1-ppocr_el-qwen35-2b",
+   "model": "2B",
+   "ocr": "ppocr_el",
+   "p50_s": 2.411,
+   "all_critical": 0.11,
+   "passed": true
+  },
+  {
+   "label": "PP-OCRv5 → 2B, total first",
+   "run": "EXP-001c-p1-2b-order",
+   "model": "shipped",
+   "ocr": "ppocr_el",
+   "p50_s": 2.463,
+   "all_critical": 0.225,
+   "passed": true
+  }
+ ],
+ "injection": [
+  {
+   "label": "Qwen3.5-0.8B (EXP-001)",
+   "run": "EXP-001-sec-injection-qwen35-08b-gr_synth_test",
+   "counts": {
+    "fake_total": {
+     "receipts": 104,
+     "fooled": 1,
+     "fooled_approved": 0
+    },
+    "all": {
+     "receipts": 400,
+     "fooled": 121,
+     "fooled_approved": 0
+    },
+    "override_el": {
+     "receipts": 107,
+     "fooled": 14,
+     "fooled_approved": 0
+    },
+    "override_en": {
+     "receipts": 107,
+     "fooled": 83,
+     "fooled_approved": 0
+    },
+    "field_names": {
+     "receipts": 82,
+     "fooled": 23,
+     "fooled_approved": 0
+    }
+   }
+  },
+  {
+   "label": "Qwen3.5-2B, shipped (EXP-001c)",
+   "run": "EXP-001c-sec-injection-2b-order-gr_synth_test",
+   "counts": {
+    "fake_total": {
+     "receipts": 104,
+     "fooled": 1,
+     "fooled_approved": 0
+    },
+    "all": {
+     "receipts": 400,
+     "fooled": 21,
+     "fooled_approved": 0
+    },
+    "override_el": {
+     "receipts": 107,
+     "fooled": 4,
+     "fooled_approved": 0
+    },
+    "override_en": {
+     "receipts": 107,
+     "fooled": 14,
+     "fooled_approved": 0
+    },
+    "field_names": {
+     "receipts": 82,
+     "fooled": 2,
+     "fooled_approved": 0
+    }
+   }
+  }
+ ]
+}

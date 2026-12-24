@@ -29,6 +29,20 @@ v1 works well on the receipts its rules were written for, but rule-based extract
 
 The choice of model and pipeline is measured, not guessed. Every candidate architecture (OCR + rules, OCR → LLM, end-to-end vision-language model, and a model cross-checked by an independent OCR) is evaluated on the same datasets with the same metrics, with v1's logic as the baseline. The decision is recorded as an architecture decision record (ADR), together with the experiment reports.
 
+## Results at a glance
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks/progress-dark.svg">
+  <img alt="Bar chart: receipts with every critical field right, from v1 to the shipped v2, on three datasets" src="docs/benchmarks/progress-light.svg">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks/fields-dark.svg">
+  <img alt="Heatmap: how often each of the 11 fields is right, per pipeline, on Greek test receipts" src="docs/benchmarks/fields-light.svg">
+</picture>
+
+More charts (damaged photos, accuracy against speed, planted instructions), each with its table: [docs/benchmarks.md](docs/benchmarks.md).
+
 ## Experiments
 
 | ID | Question | Result |

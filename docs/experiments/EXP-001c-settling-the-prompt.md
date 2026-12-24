@@ -133,7 +133,7 @@ replies cut off at the token limit, which are invalid JSON before any field can 
 
 #### Findings
 
-1. **The prompt is done for this model.** Removing the worked example from the date rule undoes the damage v2
+1. **For the critical fields, the wording is done.** Removing the worked example from the date rule undoes the damage v2
    did (dates 53.8 % against the control's 54.0 %), but the rule itself adds nothing: the 2B model reads dates
    no better with it. What is left is most likely not a wording problem: merchant names (47 %), dates (54 %) and faded paper
    (6 % fully correct), where the OCR text the model receives is often already wrong. This was not measured
@@ -146,10 +146,16 @@ replies cut off at the token limit, which are invalid JSON before any field can 
 4. **Planted instructions:** the candidate is fooled slightly less often (4.2 % against 5.2 %, mostly the English
    override: 7.5 % against 13.1 %); in neither stage would a fooled receipt be approved.
 
+5. **The shipped order costs the VAT fields** (found after the decision, while drawing the field heatmap; a
+   correction to EXP-001b, finding 7). Against EXP-001's prompt, `extract-v1-order` writes the VAT lines,
+   VAT total and net amount right 13–20 points less often, all established. They are not critical, so the rule
+   and its decision stand; but the VAT arithmetic checks need them. The candidate here does not fix it either
+   (VAT lines 52.5 % against 50.0 %). Open for the next prompt or model.
+
 #### What changes
 
 - API default `prompt` becomes `extract-v1-order` (it was EXP-001's `extract-v1`); `salvage` stays off.
-- Open: salvage of replies cut off at the token limit.
+- Open: salvage of replies cut off at the token limit; the VAT fields lost to the field order (finding 5).
 
 ## Log
 
