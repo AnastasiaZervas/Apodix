@@ -63,17 +63,17 @@ class GpuSampler(threading.Thread):
     def __init__(self) -> None:
         super().__init__(daemon=True)
         self.peak = 0.0
-        self._stop = threading.Event()
+        self._halt = threading.Event()  # not `_stop`: threading.Thread uses that name itself
 
     def run(self) -> None:
-        while not self._stop.is_set():
+        while not self._halt.is_set():
             used = gpu_used_gb()
             if used is not None:
                 self.peak = max(self.peak, used)
-            self._stop.wait(0.5)
+            self._halt.wait(0.5)
 
     def stop(self) -> float:
-        self._stop.set()
+        self._halt.set()
         self.join(timeout=5)
         return round(self.peak, 2)
 
