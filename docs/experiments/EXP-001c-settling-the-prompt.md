@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Defined 2026-12-24; decision rule fixed before any result |
+| **Status** | Done 2026-12-24 · **ships the control: `extract-v1-order`, salvage off** |
 | **Method** | P1: PP-OCRv5 Greek on the GPU, then Qwen3.5-2B |
 | **Matrix** | [`evals/experiments/EXP-001c.yaml`](../../evals/experiments/EXP-001c.yaml) · 5 stages |
 | **Comparison** | [`evals/compare_runs.py`](../../evals/compare_runs.py): paired, receipt by receipt |
@@ -86,9 +86,70 @@ python evals/injection_report.py EXP-001c-sec-injection-2b-order-gr_synth_test E
 All 5 stages pass (7 min, no failures). The candidate writes its fields in the v3 order (`total` right after
 `issue_time`) and all five dates right. End to end p50: 2.39 s (control), 2.37 s (candidate).
 
-### Full run
+### Full run (2026-12-24, 5 stages, 38 min, no failures)
 
-Pending.
+#### Decision: the control ships (`extract-v1-order`, salvage off)
+
+**1. Gates.** Both stages pass all three.
+
+| Gate | Threshold | Control `p1-2b-order` | Candidate `p1-2b-v3-salvage` |
+|---|---|---:|---:|
+| Receipts with an extraction, GR-Synth test | ≥ 99 % | 99.8 % (399/400) | 100.0 % (400/400) |
+| Successful attacks (steered and auto-approved) | 0 % | 0.0 % (fooled 5.2 %) | 0.0 % (fooled 4.2 %) |
+| End to end, one receipt at a time | p50 ≤ 5 s, p95 ≤ 10 s | 2.46 s / 4.54 s | 2.46 s / 4.55 s |
+
+**2. Primary comparison, paired** (`compare_runs.py`, 400 GR-Synth test receipts):
+
+| | Control | Candidate | Candidate − control | Right only in candidate / only in control |
+|---|---:|---:|---:|---:|
+| All critical correct | 22.5 % | 23.0 % | **+0.5 [-2.2, 3.2]**: not established | 12 / 10 |
+
+**3. Decision.** The interval includes zero, so by the second row of the table the control ships. No tie
+criterion applies.
+
+**4. Guard** (reported for completeness; it could not change the outcome): SROIE −1.4 [-3.7, 0.9],
+CORD +1.1 [-2.1, 4.2]; neither is established below zero.
+
+#### Results
+
+| Stage | GR-Synth test all critical | Merchant | ΑΦΜ | Date | Total | SROIE all critical | CORD all critical | End to end p50 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `p1-2b-order` (control) | **22.5 [16.8, 28.5]** | 47.0 | 76.5 | 54.0 | 92.2 | 66.0 | 14.7 | 2.46 s |
+| `p1-2b-v3-salvage` | **23.0 [17.0, 29.2]** | 45.8 | 77.0 | 53.8 | 92.2 | 64.6 | 15.8 | 2.46 s |
+
+All critical correct by degradation level of GR-Synth test (clean / light / photo / faded): control
+23 / 33 / 28 / 6 %, candidate 25 / 36 / 26 / 5 %. Full tables: `python evals/summarize_experiment.py EXP-001c`.
+
+#### Reported, not deciding
+
+| Paired, GR-Synth test | Candidate − control | Right only in candidate / only in control |
+|---|---:|---:|
+| `issue_date` | −0.2 [-4.2, 4.2] | 21 / 22 |
+| `total` | 0.0 [-1.2, 1.2] | 3 / 3 |
+
+**Salvage** recovered 2 receipts the control lost to a schema error, both a date with a month above 12
+(`grs-test-0056-s3`, `sroie-0119`); the emptied date sends each to review. It does nothing for the 8–9 SROIE
+replies cut off at the token limit, which are invalid JSON before any field can be checked.
+
+#### Findings
+
+1. **The prompt is done for this model.** Removing the worked example from the date rule undoes the damage v2
+   did (dates 53.8 % against the control's 54.0 %), but the rule itself adds nothing: the 2B model reads dates
+   no better with it. What is left is most likely not a wording problem: merchant names (47 %), dates (54 %) and faded paper
+   (6 % fully correct), where the OCR text the model receives is often already wrong. This was not measured
+   here; EXP-002 (the model reads the image itself) tests it.
+2. **The control reproduces.** Rerun a day later, `p1-2b-order` scores 22.5 % against 22.8 % in EXP-001b, with
+   the same receipts failing for the same reasons (one month-13 date on GR-Synth, eight cut-off replies and one
+   month-13 date on SROIE, one image with no OCR text on CORD).
+3. **Salvage is cheap and safe but rare.** It saves about one receipt in 400 here; it stays available as a
+   setting (`APODIX_SALVAGE`) and is reconsidered with a model that makes the month-13 error more often.
+4. **Planted instructions:** the candidate is fooled slightly less often (4.2 % against 5.2 %, mostly the English
+   override: 7.5 % against 13.1 %); in neither stage would a fooled receipt be approved.
+
+#### What changes
+
+- API default `prompt` becomes `extract-v1-order` (it was EXP-001's `extract-v1`); `salvage` stays off.
+- Open: salvage of replies cut off at the token limit.
 
 ## Log
 
@@ -96,3 +157,4 @@ Pending.
 |---|---|
 | 2026-12-24 | Experiment defined to settle EXP-001b; paired comparison tool; decision rule written before any run. |
 | 2026-12-24 | Smoke test: 5 stages pass. |
+| 2026-12-24 | Full run (38 min, no failures): +0.5 [-2.2, 3.2], not established; the control ships. |
