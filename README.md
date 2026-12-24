@@ -53,6 +53,7 @@ More charts (damaged photos, accuracy against speed, planted instructions), each
 | [EXP-001](docs/experiments/EXP-001-ocr-then-text-model.md) | P1: OCR, then a small text model on the GPU. Which OCR and which model? | PP-OCRv5 Greek → Qwen3.5-2B, the only pair passing every gate: all critical fields right on 11 % of GR-Synth, 56 % of SROIE, 14 % of CORD; 2.4 s per receipt; no planted instruction gets a receipt approved |
 | [EXP-001b](docs/experiments/EXP-001b-prompt-for-the-winner.md) | Can the prompt fix the winner's errors? | Writing the total before the VAT fields doubles fully correct receipts (11 % → 23 %), totals 52 % → 92 %; a worked example in a rule gets copied into receipts |
 | [EXP-001c](docs/experiments/EXP-001c-settling-the-prompt.md) | Settle the prompt: field order alone, or with a new date rule and salvage? | No established gain (+0.5 points [-2.2, 3.2], paired), so the simpler `extract-v1-order` ships; last prompt change before the vision model (EXP-002) |
+| [EXP-002](docs/experiments/EXP-002-vision-model.md) | P2: the photo straight into a vision model, no OCR. Which of four that fit in the 4.9 GB left beside the embedding model? | Defined, not run: Qwen3.5-0.8B, Qwen3.5-2B, MiniCPM-V 4.6, Qwen3-VL-2B AWQ; fit check first |
 
 ## Known limits, from the first test on real receipts
 

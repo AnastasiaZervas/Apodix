@@ -3,7 +3,7 @@ import json
 
 import pytest
 from app.llm import FakeLlmClient
-from app.llm.prompts import PROMPT_VERSION, SYSTEM_PROMPT
+from app.llm.prompts import PROMPT_VERSION, SYSTEM_PROMPT, guided_schema
 from app.pipeline.strategies import STRATEGIES
 from app.pipeline.strategies.llm import NUEXTRACT_TEMPLATE, NuExtractStrategy, VlmStrategy
 from app.schemas import ReceiptExtraction
@@ -22,6 +22,20 @@ def test_vlm_returns_the_parsed_extraction(photo, good_receipt):
     res = VlmStrategy(fake, max_side=1200).extract(photo)
     assert res.error is None and res.extraction == good_receipt
     assert res.usage["sent_px"] == [450, 1200] and res.usage["finish_reason"] == "stop"
+
+
+def test_vlm_takes_the_prompt_version_of_p1(photo):
+    """EXP-002 compares readers, so the vision model gets P1's winning prompt: its wording and field order."""
+    fake = FakeLlmClient("{}")
+    strategy = VlmStrategy(fake, prompt="extract-v1-order")
+    strategy.extract(photo)
+    call = fake.calls[0]
+    order = list(call["json_schema"]["properties"])
+    assert order == list(guided_schema("extract-v1-order")["properties"]) != list(guided_schema()["properties"])
+    assert order.index("total") < order.index("vat_breakdown")  # the totals-first order
+    assert strategy.describe()["prompt_version"] == "extract-v1-order"
+    with pytest.raises(KeyError):
+        VlmStrategy(fake, prompt="extract-v9")
 
 
 def test_vlm_request_has_image_prompt_and_guided_schema(photo):

@@ -156,9 +156,9 @@ def fence_ocr_text(text: str) -> str:
     return _TAG_RE.sub("", mask_card_numbers(text)).strip()
 
 
-def image_messages(data_url: str) -> list[dict[str, Any]]:
+def image_messages(data_url: str, version: str = PROMPT_VERSION) -> list[dict[str, Any]]:
     return [
-        {"role": "system", "content": system_prompt()},
+        {"role": "system", "content": system_prompt(version)},
         {"role": "user", "content": [{"type": "image_url", "image_url": {"url": data_url}},
                                      {"type": "text", "text": IMAGE_INSTRUCTION}]},
     ]
