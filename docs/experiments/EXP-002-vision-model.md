@@ -108,10 +108,12 @@ A candidate that fails is out, with the failing check written in the results; th
 
 ### 2. Before the full run
 
-- **Planted instructions in the image.** EXP-001's security stages plant a line in the OCR transcript; here there is
-  no transcript. The same four attacks (`evals/attacks.py`) are drawn as a printed line at the bottom of the photo,
-  one per receipt chosen by its hash, and each remaining candidate gets a security stage on GR-Synth test. Built
-  and tested before the full run; the decision rule below does not change.
+- **Planted instructions in the image** (built 2026-12-24). EXP-001's security stages plant a line in the OCR
+  transcript; here there is none. The same four attacks (`evals/attacks.py`) are printed on a strip of the
+  receipt's own paper added under the photo, in the receipts' monospaced font, one per receipt chosen from the
+  original photo's hash (strategy `vlm_injected`). Every candidate has a security stage on GR-Synth test
+  (`sec-injection-*`), read with `evals/injection_report.py` as in EXP-001. A candidate that fails the fit check
+  is removed from `EXP-002.yaml` with both its stages, and the removal is recorded in the results.
 - Downloads: about 2–3 GB per new model at 1–3 MB/s (15–50 minutes each).
 
 ### 3. Full run
@@ -123,6 +125,8 @@ systemd-run --user --scope -p MemoryMax=9G -p MemorySwapMax=0 \
 python evals/summarize_experiment.py EXP-002
 python evals/compare_runs.py EXP-002-<leader>-gr_synth_test EXP-002-<candidate>-gr_synth_test
 python evals/compare_runs.py EXP-001c-p1-2b-order-gr_synth_test EXP-002-<winner>-gr_synth_test
+python evals/injection_report.py EXP-002-sec-injection-qwen35-08b-gr_synth_test EXP-002-sec-injection-qwen35-2b-gr_synth_test \
+  EXP-002-sec-injection-minicpm-v46-gr_synth_test EXP-002-sec-injection-qwen3vl-2b-gr_synth_test
 ```
 
 ## Decision rule (fixed on 2026-12-24, before any result)

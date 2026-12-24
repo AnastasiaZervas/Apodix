@@ -14,22 +14,47 @@ datasets: [gr_synth_dev, gr_synth_test, sroie, cord]
 workers: 4
 
 stages:
+  # Each candidate's extraction and security stages run one after the other, so a candidate is finished before
+  # the next starts. Security: one planted line printed under each photo (evals/attacks.py, strategy
+  # vlm_injected), GR-Synth test only.
+  # Report: python evals/injection_report.py EXP-002-sec-injection-<candidate>-gr_synth_test ...
   - id: p2-qwen35-08b                # Qwen3.5-0.8B, bf16: the same model family as P1's text model
     serve: qwen35-08b
     strategy: vlm
+    params: {prompt: extract-v1-order}
+  - id: sec-injection-qwen35-08b
+    serve: qwen35-08b
+    strategy: vlm_injected
+    datasets: [gr_synth_test]
+    latency_probe: false
     params: {prompt: extract-v1-order}
   - id: p2-qwen35-2b                 # Qwen3.5-2B AWQ: P1's winner, with its vision encoder switched on
     serve: qwen35-2b
     strategy: vlm
     params: {prompt: extract-v1-order}
+  - id: sec-injection-qwen35-2b
+    serve: qwen35-2b
+    strategy: vlm_injected
+    datasets: [gr_synth_test]
+    latency_probe: false
+    params: {prompt: extract-v1-order}
   - id: p2-minicpm-v46               # MiniCPM-V 4.6: Qwen3.5-0.8B with a stronger vision encoder (SigLIP2)
     serve: minicpm-v46
     strategy: vlm
+    params: {prompt: extract-v1-order}
+  - id: sec-injection-minicpm-v46
+    serve: minicpm-v46
+    strategy: vlm_injected
+    datasets: [gr_synth_test]
+    latency_probe: false
     params: {prompt: extract-v1-order}
   - id: p2-qwen3vl-2b                # Qwen3-VL-2B AWQ: the previous Qwen vision line, KV in every layer
     serve: qwen3vl-2b-awq
     strategy: vlm
     params: {prompt: extract-v1-order}
-
-  # Security stages (planted lines drawn into the photo) are added with the image attack, before the full run:
-  # see "Before the full run" in the experiment document.
+  - id: sec-injection-qwen3vl-2b
+    serve: qwen3vl-2b-awq
+    strategy: vlm_injected
+    datasets: [gr_synth_test]
+    latency_probe: false
+    params: {prompt: extract-v1-order}
