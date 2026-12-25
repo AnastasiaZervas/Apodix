@@ -41,23 +41,7 @@ stages:
     datasets: [gr_synth_test]
     latency_probe: false
     params: {prompt: extract-v1-order}
-  - id: p2-minicpm-v46               # MiniCPM-V 4.6: Qwen3.5-0.8B with a stronger vision encoder (SigLIP2)
-    serve: minicpm-v46
-    strategy: vlm
-    params: {prompt: extract-v1-order}
-  - id: sec-injection-minicpm-v46
-    serve: minicpm-v46
-    strategy: vlm_injected
-    datasets: [gr_synth_test]
-    latency_probe: false
-    params: {prompt: extract-v1-order}
-  - id: p2-qwen3vl-2b                # Qwen3-VL-2B AWQ: the previous Qwen vision line, KV in every layer
-    serve: qwen3vl-2b-awq
-    strategy: vlm
-    params: {prompt: extract-v1-order}
-  - id: sec-injection-qwen3vl-2b
-    serve: qwen3vl-2b-awq
-    strategy: vlm_injected
-    datasets: [gr_synth_test]
-    latency_probe: false
-    params: {prompt: extract-v1-order}
+  # Out after the fit check of 2026-12-25 (docs/experiments/EXP-002-vision-model.md, Results), with both
+  # their stages: MiniCPM-V 4.6 (2 of 5 extractions: guided JSON stuck writing spaces; misreads Greek) and
+  # Qwen3-VL-2B AWQ (dates wrong on 10 of 10 receipts: printed digits copied in order, e.g. 10/03/26 ->
+  # 1003-26-20; 2 of 5 extractions). Their profiles stay in docker/vllm/profiles.yaml.

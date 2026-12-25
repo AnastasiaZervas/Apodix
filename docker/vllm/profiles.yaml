@@ -60,6 +60,7 @@ profiles:
     args: ["--trust-remote-code", "--chat-template-content-format", "openai", "--generation-config", "vllm"]
 
   minicpm-v46:               # Qwen3.5-0.8B with a SigLIP2-400M encoder, bf16, Apache 2.0 (May 2026)
+    # Out in the EXP-002 fit check (2026-12-25); weights removed from the local cache, re-downloaded on use.
     model: openbmb/MiniCPM-V-4.6
     revision: 97328f3c2d70c4645b6a35594807eb6932068635
     vram_gb: 4.0
@@ -67,6 +68,11 @@ profiles:
     model: cyankiwi/Qwen3-VL-2B-Instruct-AWQ-4bit
     revision: 185a892e36df22e886683eb9c3f215086a8818ca
     vram_gb: 4.2
+    # Out in the EXP-002 fit check (2026-12-25); weights removed from the local cache, re-downloaded on use.
+    # 112 KB of KV per token: at 6,144 one request needs 0.66 GiB, more than the 4.8 GB budget leaves
+    # (EXP-002 fit check, 2026-12-25). 4,608 still holds the longest receipt seen (1,623 prompt tokens)
+    # plus the 2,048-token answer limit, and needs 0.49 GiB.
+    max_model_len: 4608
 
   qwen35-08b:                # the smallest Qwen3.5, official bf16 (too small to quantise well)
     model: Qwen/Qwen3.5-0.8B
