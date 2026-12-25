@@ -12,6 +12,9 @@
 experiment: EXP-002
 datasets: [gr_synth_dev, gr_synth_test, sroie, cord]
 workers: 4
+# Several users: the latency probe's 40 receipts again, sent by 2 and by 3 users at once (each user waits for
+# its answer before the next). Reported beside the one-user numbers and the KV pool, never a gate.
+load_users: [2, 3]
 
 stages:
   # Each candidate's extraction and security stages run one after the other, so a candidate is finished before

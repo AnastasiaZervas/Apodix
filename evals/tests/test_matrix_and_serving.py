@@ -207,6 +207,30 @@ def test_the_latency_probe_takes_the_same_receipts_from_every_degradation_level(
     assert run_matrix.probe_id("EXP-001", "ocr-x", smoke=False) == "EXP-001-ocr-x-latency"
 
 
+def test_the_load_probe_is_set_per_experiment_and_never_runs_without_a_latency_probe():
+    m = {"load_users": [2, 3]}
+    assert run_matrix.load_users({"id": "p2-a"}, m) == [2, 3]
+    assert run_matrix.load_users({"id": "p2-a", "load_users": [3]}, m) == [3]
+    assert run_matrix.load_users({"id": "sec-a", "latency_probe": False}, m) == []
+    assert run_matrix.load_users({"id": "p1-a"}, {}) == []  # EXP-001 has none
+    assert run_matrix.load_id("EXP-002", "p2-a", 3, smoke=True) == "EXP-002-p2-a-load3-smoke"
+
+
+def test_the_users_table_has_one_row_per_number_of_users(tmp_path):
+    from evals import summarize_experiment as summ
+
+    x = summ.Experiment("EXP-002", smoke=False, root=tmp_path)
+    rid = run_matrix.load_id("EXP-002", "p2-qwen35-2b", 3, smoke=False)
+    (tmp_path / rid).mkdir()
+    (tmp_path / rid / "latency.json").write_text(json.dumps(
+        {"n": 40, "p50": 2.5, "p50_ci": [2.4, 2.6], "p95": 4.0, "p95_ci": [3.5, 4.5], "users": 3}), encoding="utf-8")
+    (tmp_path / rid / "metrics.json").write_text(json.dumps(
+        {"errors": 0, "latency_s": {"throughput_per_s": 1.1}}), encoding="utf-8")
+    text = summ.users_table(x)
+    assert "| `p2-qwen35-2b` | 3 | 2.50 [2.40, 2.60] | 4.00 [3.50, 4.50] | 1.10 | 0 | – |" in text
+    assert "| `p2-qwen35-2b` | 1 | – |" in text and "sec-injection" not in text
+
+
 def test_end_to_end_adds_the_ocr_time_to_the_model_time_per_receipt(tmp_path, monkeypatch):
     monkeypatch.setattr(run_matrix, "REPORTS_ROOT", tmp_path)
     for rid, lat in (("E-ocr-a-latency", {"x": 0.5, "y": 1.5}), ("E-p1-a-latency", {"x": 2.0, "y": 3.0})):
