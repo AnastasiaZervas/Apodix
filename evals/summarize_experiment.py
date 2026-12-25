@@ -21,7 +21,16 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "backend")]
 
-from evals.run_matrix import LATENCY_DATASET, experiment_file, load_matrix, needs, probe_id, run_id  # noqa: E402
+from evals.run_matrix import (  # noqa: E402
+    LATENCY_DATASET,
+    experiment_file,
+    load_id,
+    load_matrix,
+    load_users,
+    needs,
+    probe_id,
+    run_id,
+)
 from evals.runner import REPORTS_ROOT  # noqa: E402
 
 FIELDS = [("merchant_name", "Merchant"), ("merchant_vat_id", "ΑΦΜ"), ("issue_date", "Date"), ("total", "Total"),
@@ -61,6 +70,9 @@ class Experiment:
 
     def probe(self, stage: str, file: str) -> dict[str, Any] | None:
         return _read(self.root / probe_id(self.name, stage, self.smoke) / file)
+
+    def load(self, stage: str, users: int, file: str) -> dict[str, Any] | None:
+        return _read(self.root / load_id(self.name, stage, users, self.smoke) / file)
 
     def stages(self, kind: str) -> list[dict[str, Any]]:
         if kind == "ocr":
@@ -117,6 +129,22 @@ def speed_table(x: Experiment) -> str:
     return "\n".join(rows)
 
 
+def users_table(x: Experiment) -> str:
+    """One row per stage and number of users at once: the one-user row is the latency probe, the others the
+    load probe. The KV pool column is vLLM's own count of typical-length requests its cache holds at once."""
+    rows = ["| Stage | Users at once | Receipt p50 (s) | Receipt p95 (s) | Throughput (receipts/s) | Errors "
+            "| KV pool holds (requests) |", "|---|---:|---:|---:|---:|---:|---:|"]
+    for s in x.stages("model"):
+        kv = (x.probe(s["id"], "serving.json") or {}).get("kv_max_concurrency")
+        for n in [1, *load_users(s, x.m)]:
+            lat = x.probe(s["id"], "latency.json") if n == 1 else x.load(s["id"], n, "latency.json")
+            m = (x.probe(s["id"], "metrics.json") if n == 1 else x.load(s["id"], n, "metrics.json")) or {}
+            rows.append(f"| `{s['id']}` | {n} | {sec(lat)} | {sec(lat, 'p95')} | "
+                        f"{num((m.get('latency_s') or {}).get('throughput_per_s'))} | {num(m.get('errors'), '{}')} | "
+                        f"{num(kv, '{:.1f}')} |")
+    return "\n".join(rows)
+
+
 def code_versions(x: Experiment) -> str:
     """Every commit the reports were written from, with how many each. A long run that is stopped,
     fixed and resumed writes its reports from several commits; naming only one would hide that."""
@@ -158,6 +186,9 @@ def report(name: str, smoke: bool = False) -> str:
               f"### Speed and resources (latency probe: {'1' if smoke else '10'} receipts per level of "
               f"{'gr_synth_dev' if smoke else LATENCY_DATASET}, one at a time, after a warm-up)", "",
               speed_table(x), ""]
+    if x.m.get("load_users"):
+        parts += [f"### Several users at once (the same receipts; {', '.join(map(str, x.m['load_users']))} users "
+                  "send them together, each waiting for its answer)", "", users_table(x), ""]
     return "\n".join(parts)
 
 

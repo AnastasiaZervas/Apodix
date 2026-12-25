@@ -120,6 +120,20 @@ def probe_id(experiment: str, stage: str, smoke: bool) -> str:
     return f"{experiment}-{stage}-latency{'-smoke' if smoke else ''}"
 
 
+def load_id(experiment: str, stage: str, users: int, smoke: bool) -> str:
+    return f"{experiment}-{stage}-load{users}{'-smoke' if smoke else ''}"
+
+
+def load_users(stage: dict[str, Any], matrix: dict[str, Any]) -> list[int]:
+    """The load probe: the latency probe's receipts sent by this many users at once, each waiting for its
+    answer before sending the next, so each receipt's time is what one user waits for while the others share
+    the server. Reported beside the one-user numbers, never a gate. Set per experiment (`load_users`) or per
+    stage; none for a stage without a latency probe."""
+    if not stage.get("latency_probe", True):
+        return []
+    return [int(n) for n in stage.get("load_users", matrix.get("load_users", []))]
+
+
 def end_to_end(stage: dict[str, Any], experiment: str, rid: str, smoke: bool) -> dict[str, Any] | None:
     """Single-user latency of a pipeline that replays cached OCR: per receipt, the OCR stage's probe
     time plus this stage's probe time (model, parsing, checks), on the same receipts."""
@@ -199,20 +213,23 @@ def main(argv: list[str] | None = None) -> int:
         prid = probe_id(exp, sid, args.smoke)
         probe_set = "gr_synth_dev" if args.smoke else LATENCY_DATASET
         probe_todo = probe and (args.force or not done(prid))
+        loads = [n for n in load_users(stage, m) if args.force or not done(load_id(exp, sid, n, args.smoke))]
+        load_ids = [load_id(exp, sid, n, args.smoke) for n in loads]
+        per_level = 1 if args.smoke else LATENCY_PER_SEVERITY
         workers = int(stage.get("workers", m.get("workers", 1)))
         print(f"\n== {sid}: {stage['strategy']}"
               f"{' on ' + stage['serve'] if stage.get('serve') else ' (' + stage.get('runs_on', 'CPU') + ')'}, "
-              f"datasets {todo or 'all done'}, latency probe {'to run' if probe_todo else 'done' if probe else 'off'}",
-              file=sys.stderr)
+              f"datasets {todo or 'all done'}, latency probe {'to run' if probe_todo else 'done' if probe else 'off'}"
+              + (f", load probe at {', '.join(map(str, loads))} users" if loads else ""), file=sys.stderr)
         if args.dry_run:
             print(json.dumps({"stage": sid, "serve": stage.get("serve"), "strategy": stage["strategy"],
                               "params": params, "workers": workers,
-                              "runs": [run_id(exp, sid, d, args.smoke) for d in todo] + ([prid] if probe_todo else [])},
-                             ensure_ascii=False))
+                              "runs": [run_id(exp, sid, d, args.smoke) for d in todo] + ([prid] if probe_todo else [])
+                              + load_ids}, ensure_ascii=False))
             continue
-        if not todo and not probe_todo:
+        if not todo and not probe_todo and not loads:
             continue
-        inputs = sorted(set(todo) | ({probe_set} if probe_todo else set()))
+        inputs = sorted(set(todo) | ({probe_set} if probe_todo or loads else set()))
         missing = [run_id(exp, ref, d, args.smoke) for ref in needs(stage) for d in inputs
                    if not done(run_id(exp, ref, d, args.smoke))]
         if missing:  # e.g. P1 on greek_ocr transcripts while the greek_ocr stage failed
@@ -240,7 +257,6 @@ def main(argv: list[str] | None = None) -> int:
                     raise RuntimeError(f"{rid}: the code crashed on too many samples; "
                                        f"first error: {first_error(rid)}.{oom}")
             if probe_todo:  # single-user latency: fixed receipts, one at a time, after a warm-up
-                per_level = 1 if args.smoke else LATENCY_PER_SEVERITY
                 predictor = make_predictor(stage["strategy"], dataset_info(probe_set).get("task", "receipt_kie"),
                                            **params)
                 result = run(predictor, probe_set, workers=1, run_id=prid, ids=latency_ids(probe_set, per_level),
@@ -257,12 +273,24 @@ def main(argv: list[str] | None = None) -> int:
                 if not done(prid):
                     raise RuntimeError(f"{prid}: the code crashed on too many samples; "
                                        f"first error: {first_error(prid)}")
+            for n, lid in zip(loads, load_ids, strict=True):  # the same receipts, n users at once
+                predictor = make_predictor(stage["strategy"], dataset_info(probe_set).get("task", "receipt_kie"),
+                                           **params)
+                result = run(predictor, probe_set, workers=n, run_id=lid, ids=latency_ids(probe_set, per_level),
+                             warmup=n if args.smoke else LATENCY_WARMUP, progress_every_s=PROGRESS_EVERY_S)
+                lat = latency_stats([p.latency_s for p in result.predictions]) | {"users": n}
+                (REPORTS_ROOT / lid / "latency.json").write_text(json.dumps(lat, indent=2) + "\n", encoding="utf-8")
+                print(f"   {lid}: {n} users at once, p50 {lat['p50']:.2f} s, p95 {lat['p95']:.2f} s, "
+                      f"{result.summary.get('errors', 0)} errors", file=sys.stderr)
+                if not done(lid):
+                    raise RuntimeError(f"{lid}: the code crashed on too many samples; "
+                                       f"first error: {first_error(lid)}")
             if stage.get("serve") or stage.get("runs_on") == "GPU":  # measured, not estimated
                 peaks = ({"profile": stage["serve"], **serve.resource_peaks()} if stage.get("serve")
                          else local_peaks()) | {"startup_s": startup_s}
                 print(f"   server used: RAM peak {peaks['ram_peak_gb']} GB of {peaks['ram_limit_gb']} GB, "
                       f"GPU {peaks['gpu_used_gb']} GB, ready after {startup_s} s", file=sys.stderr)
-                for rid in [run_id(exp, sid, d, args.smoke) for d in todo] + ([prid] if probe_todo else []):
+                for rid in [run_id(exp, sid, d, args.smoke) for d in todo] + ([prid] if probe_todo else []) + load_ids:
                     (REPORTS_ROOT / rid / "serving.json").write_text(json.dumps(peaks, indent=2) + "\n",
                                                                      encoding="utf-8")
         except KeyboardInterrupt:
