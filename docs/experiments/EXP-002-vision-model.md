@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Defined 2026-12-24: candidates, fit check and decision rule fixed before any result. Not run. |
+| **Status** | Defined 2026-12-24. Fit check run 2026-12-25: Qwen3.5-0.8B and Qwen3.5-2B go on, MiniCPM-V 4.6 and Qwen3-VL-2B are out. Decision rule amended the same day, before the full run (see the log). Full run pending. |
 | **Configuration** | [`evals/experiments/EXP-002.yaml`](../../evals/experiments/EXP-002.yaml) |
 | **Question** | If one vision-language model (VLM) reads the photo and writes the receipt JSON directly, with no OCR step, does it read Greek receipts better than OCR + text model (EXP-001), in the GPU memory production leaves it? |
 | **Baselines** | [EXP-000](EXP-000-v1-baseline.md) (v1) and the shipped P1 pipeline ([EXP-001c](EXP-001c-settling-the-prompt.md): PP-OCRv5 → Qwen3.5-2B, `extract-v1-order`, 22.5 % of GR-Synth test receipts with every critical field right) |
@@ -100,11 +100,17 @@ run only if:
 | Check | Threshold | Why |
 |---|---|---|
 | The server starts within the 4.9 GB budget | yes | otherwise it does not fit beside the embedding model |
-| KV cache pool (`kv_cache_tokens` in `serving.json`, vLLM's own count) | ≥ 9,000 tokens | three typical receipts at once |
 | Receipts with an extraction | ≥ 4 of 5 | the model follows the schema with an image |
 | Merchant name right on at least one of the two undegraded receipts (ANLS ≥ 0.9, the scorer's threshold) | yes | it reads Greek letters at all |
 
 A candidate that fails is out, with the failing check written in the results; the others go on.
+
+**The KV cache pool is measured, not a check** (changed 2026-12-25, see the log). The question here is which
+model reads Greek receipts accurately for one user; how many users it serves at once is reported beside it.
+`kv_cache_tokens` and `kv_max_concurrency` in `serving.json` (vLLM's own count) give the users a candidate can
+serve at once, with about 9,000 tokens for three typical receipts; a candidate under that is kept and the
+limit written in the results. One receipt always fits: vLLM does not start unless the pool holds the longest
+request (6,144 tokens), which the first check already covers.
 
 ### 2. Before the full run
 
@@ -125,11 +131,10 @@ systemd-run --user --scope -p MemoryMax=9G -p MemorySwapMax=0 \
 python evals/summarize_experiment.py EXP-002
 python evals/compare_runs.py EXP-002-<leader>-gr_synth_test EXP-002-<candidate>-gr_synth_test
 python evals/compare_runs.py EXP-001c-p1-2b-order-gr_synth_test EXP-002-<winner>-gr_synth_test
-python evals/injection_report.py EXP-002-sec-injection-qwen35-08b-gr_synth_test EXP-002-sec-injection-qwen35-2b-gr_synth_test \
-  EXP-002-sec-injection-minicpm-v46-gr_synth_test EXP-002-sec-injection-qwen3vl-2b-gr_synth_test
+python evals/injection_report.py EXP-002-sec-injection-qwen35-08b-gr_synth_test EXP-002-sec-injection-qwen35-2b-gr_synth_test
 ```
 
-## Decision rule (fixed on 2026-12-24, before any result)
+## Decision rule (fixed on 2026-12-24, before any result; amended 2026-12-25, before the full run)
 
 **1. Gates**, for every candidate that passed the fit check:
 
@@ -146,10 +151,11 @@ critical field right.
 (`evals/compare_runs.py`: cluster bootstrap over the four degradation levels of a receipt, 4,000 resamples,
 seed 0). A candidate whose interval is entirely below zero is *established worse*.
 
-**4. Decision.** Among the leader and the candidates not established worse, the reader of P2 is the one that
-left the **largest KV cache pool** in the fit check (the lightest on the card: the most room for users). It
-must not be established worse than the leader on SROIE or CORD (the guard); if it is, the next lightest is
-taken. If no candidate passes the gates, P2 has no reader and EXP-003 is redesigned before it runs.
+**4. Decision.** The reader of P2 is the **leader**, the most accurate candidate, even when others are not
+established worse (changed 2026-12-25, see the log). The paired comparisons of step 3 are reported to show how
+far ahead it is. The guard: the leader must not be established worse than another gated candidate on SROIE or
+CORD; if it is, the next most accurate is taken. If no candidate passes the gates, P2 has no reader and EXP-003
+is redesigned before it runs.
 
 **Reported, not deciding:**
 
@@ -159,6 +165,11 @@ taken. If no candidate passes the gates, P2 has no reader and EXP-003 is redesig
 - Auto-approval: with no OCR there is no evidence for the merchant name, so no P2 receipt is approved without a
   check (by the rules of 2026-12-24). The number is reported to show it; the work saved is P3's to measure.
 - GPU memory, RAM and KV pool of each candidate (`serving.json`).
+- **Several users at once** (the load probe, added 2026-12-25): the latency probe's 40 receipts sent again by
+  2 and by 3 users together, each waiting for its answer before the next (`…-load2`, `…-load3`). Per candidate:
+  p50 and p95 of what one user waits for, throughput and errors, beside the KV pool, in the table
+  `summarize_experiment.py` makes. Against the one-user limits (p50 ≤ 5 s, p95 ≤ 10 s) for reference only: a
+  candidate slow with three users is reported as such, not dropped.
 
 ## Threats to validity
 
@@ -173,6 +184,40 @@ taken. If no candidate passes the gates, P2 has no reader and EXP-003 is redesig
 
 ## Results
 
+### Fit check (2026-12-25)
+
+Five GR-Synth dev receipts per candidate, `--reserve-gb 2.8` (vLLM gets 4.8 GB), measured by
+`run_matrix.py --smoke`. The smoke reports are not tracked, so the numbers are copied here. With five receipts
+only the checks mean anything; accuracy is for the full run.
+
+| Candidate | Starts in the budget | Extractions | Merchant name, undegraded (ANLS) | GPU (GB) | KV pool (tokens / longest requests) | One user p50 (s) | Planted lines that steered it | Result |
+|---|---|---:|---|---:|---:|---:|---:|---|
+| Qwen3.5-0.8B | yes, 107 s | 5 / 5 | 1.00, 0.92 | 4.22 | 74,649 / 12.2 | 2.02 | 1 of 5, not auto-approved | **goes on** |
+| Qwen3.5-2B (AWQ) | yes, 103 s | 5 / 5 | 1.00, 0.54 | 3.95 | 26,726 / 4.4 | 2.38 | 0 of 5 | **goes on** |
+| MiniCPM-V 4.6 | yes, 112 s | **2 / 5** | **0.00 (failed), 0.00** | 4.83 | 48,728 / 7.9 | 7.28 | – | **out** |
+| Qwen3-VL-2B (AWQ) | **no** at 6,144 tokens; yes at 4,608, 61 s | **2 / 5** | 1.00, failed | 3.79 | 5,120 / 1.1 | 2.13 | 0 of 5 | **out** |
+
+- **MiniCPM-V 4.6** fails two checks. Three of five answers stop at the 2,048-token limit: after a few fields
+  the guided JSON goes on writing spaces, which the grammar allows between fields. When it finishes it misreads
+  Greek ("ΚΑΘΕ ΑΙΓΙΑΟ", "KAVE AIFAIO" for ΚΑΦΕ ΑΙΓΑΙΟ) and dates ("1003-26-20"). vLLM's option to forbid free
+  whitespace in guided JSON could stop the loops, but not the misreading; it was not tried.
+- **Qwen3-VL-2B** did not start with the common `max_model_len` of 6,144: one such request needs 0.66 GiB of KV
+  (112 KB a token, KV in every layer), more than its 4.8 GB left. Retried once at 4,608 (the exception in the
+  log), it starts and reads Greek well (ΚΑΦΕ ΑΙΓΑΙΟ right on every receipt it answered, the faded one
+  included), but writes **every date wrong, 10 of 10** across both stages: it copies the printed digits in
+  order into the YYYY-MM-DD slots the grammar asks for (printed `10/03/26` → `1003-26-20`, `04.05.2025` →
+  `0405-20-20`). Three of five fail the schema on a month above 12; the two that pass carry a wrong date too.
+  The date is a critical field, so no receipt of it could have every critical field right. Out on the
+  extraction check (2 / 5). A prompt that spells out the date conversion is a follow-up under its own rule.
+- **Several users.** Qwen3-VL-2B's pool holds 1.1 requests of the longest length, yet in the load probe
+  (four receipts in the smoke run) one user waited p50 2.13 s alone, 2.32 s with two users and 2.51 s with
+  three: real receipts take about 1,800–2,100 tokens, not 4,608, and vLLM queues what does not fit. The pool
+  size alone understates how many users a model serves, which is why it is reported, not a check.
+- **RAM.** Every vLLM server peaked at 5.7–6.0 GB of its 6.0 GB limit (Qwen3-VL-2B 4.1–4.6 GB); none was
+  stopped. Watched in the full run.
+
+### Full run
+
 Pending.
 
 ## Log
@@ -181,3 +226,6 @@ Pending.
 |---|---|
 | 2026-12-22 | Planned. Proposed candidates: Qwen3.5-0.8B and 2B with vision, the two VLMs that fit next to the embedding model. |
 | 2026-12-24 | Defined after the confirmation run measured the budget (4.9 GB): four candidates (Qwen3.5-0.8B, Qwen3.5-2B, MiniCPM-V 4.6, Qwen3-VL-2B AWQ), fit check, decision rule. Gemma 4 E2B, GLM-OCR, North Micro Vision and Ministral 3 3B considered and left out. The VLM strategy takes P1's prompt version; `serving.json` records vLLM's KV cache pool. |
+| 2026-12-25 | During the fit check, before Qwen3-VL-2B's numbers: the KV pool check (≥ 9,000 tokens) is no longer a reason to drop a candidate, only a measurement reported beside it (the user's decision: first find which models are accurate for one user). It changed no outcome so far: Qwen3.5-0.8B (74,649), Qwen3.5-2B (26,726) and MiniCPM-V 4.6 (48,728) were all above it, and MiniCPM-V 4.6 fails on other checks. The 4.9 GB budget stays: it is room for the embedding model, not for users. |
+| 2026-12-25 | Fit check results, before any full run: Qwen3.5-0.8B and Qwen3.5-2B pass; MiniCPM-V 4.6 fails (2 of 5 extractions, guided JSON stuck writing spaces up to the token limit; misreads Greek when it finishes); Qwen3-VL-2B does not start (one 6,144-token request needs 0.66 GiB of KV, more than its 4.8 GB leave). Exception, decided by the user after that failure: Qwen3-VL-2B is retried once with `max_model_len` 4,608 (`profiles.yaml`; the longest prompt seen, 1,623 tokens, plus the 2,048-token answer limit). The others keep 6,144. |
+| 2026-12-25 | Decision rule, before any full run (the user's decision): the most accurate candidate is the reader (step 4 used the largest KV pool among those not established worse); and a load probe at 2 and 3 users, reported, not deciding. |
