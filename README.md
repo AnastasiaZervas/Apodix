@@ -20,9 +20,9 @@ This repository holds both generations of Apodix. They live together on purpose:
 | | Apodix v1 | Apodix v2 |
 |---|---|---|
 | **What** | Offline Android app | Self-hosted AI receipt understanding, with an Android app that reaches it over WireGuard |
-| **How it reads a receipt** | On-device Tesseract OCR + hand-written rules (regex) | PP-OCRv5 Greek OCR, then a small language model (Qwen3.5-2B, 4-bit) served with vLLM, all on one 8 GB GPU. A vision-language model is the next experiment |
+| **How it reads a receipt** | On-device Tesseract OCR + hand-written rules (regex) | PP-OCRv5 Greek OCR, then a small language model (Qwen3.5-2B, 4-bit) served with vLLM, all on one 8 GB GPU. The same model reading the photo directly is available as a setting, and reads more than twice as many Greek receipts fully right |
 | **Trust** | Whatever the rules matched | Every field validated (ΑΦΜ checksum, VAT arithmetic, totals) and given a confidence score; uncertain fields go to human review |
-| **Status** | Released, `v1.0.0` | Pre-release `v2.0.0-alpha.1`: reading pipeline, API and phone app working end to end |
+| **Status** | Released, `v1.0.0` | Pre-release `v2.0.0-alpha.2`: reading pipeline, API and phone app working end to end; vision model measured (EXP-002) |
 | **Folder** | [`v1-android/`](v1-android/) | [`backend/`](backend/), [`evals/`](evals/), [`mobile/`](mobile/), [`docker/`](docker/) |
 
 ## Why a v2
@@ -35,13 +35,15 @@ The choice of model and pipeline is measured, not guessed. Every candidate archi
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks/progress-dark.svg">
-  <img alt="Bar chart: receipts with every critical field right, from v1 to the shipped v2, on three datasets" src="docs/benchmarks/progress-light.svg">
+  <img alt="Bar chart: receipts with every critical field right, from v1 to the shipped v2 and the vision model, on three datasets" src="docs/benchmarks/progress-light.svg">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks/fields-dark.svg">
   <img alt="Heatmap: how often each of the 11 fields is right, per pipeline, on Greek test receipts" src="docs/benchmarks/fields-light.svg">
 </picture>
+
+The same 2B model reading the photo instead of an OCR transcript gets every critical field right on **48.0 %** of Greek test receipts, against 22.5 % for the shipped pipeline (+25.5 points [15.8, 34.8], receipt by receipt), at the same speed. Half the receipts still need a correction, mostly the ΑΦΜ or the merchant name, and every receipt still goes to a person for review.
 
 More charts (damaged photos, accuracy against speed, planted instructions), each with its table: [docs/benchmarks.md](docs/benchmarks.md).
 
@@ -53,7 +55,8 @@ More charts (damaged photos, accuracy against speed, planted instructions), each
 | [EXP-001](docs/experiments/EXP-001-ocr-then-text-model.md) | P1: OCR, then a small text model on the GPU. Which OCR and which model? | PP-OCRv5 Greek → Qwen3.5-2B, the only pair passing every gate: all critical fields right on 11 % of GR-Synth, 56 % of SROIE, 14 % of CORD; 2.4 s per receipt; no planted instruction gets a receipt approved |
 | [EXP-001b](docs/experiments/EXP-001b-prompt-for-the-winner.md) | Can the prompt fix the winner's errors? | Writing the total before the VAT fields doubles fully correct receipts (11 % → 23 %), totals 52 % → 92 %; a worked example in a rule gets copied into receipts |
 | [EXP-001c](docs/experiments/EXP-001c-settling-the-prompt.md) | Settle the prompt: field order alone, or with a new date rule and salvage? | No established gain (+0.5 points [-2.2, 3.2], paired), so the simpler `extract-v1-order` ships; last prompt change before the vision model (EXP-002) |
-| [EXP-002](docs/experiments/EXP-002-vision-model.md) | P2: the photo straight into a vision model, no OCR. Which of four that fit in the 4.9 GB left beside the embedding model? | Defined, not run: Qwen3.5-0.8B, Qwen3.5-2B, MiniCPM-V 4.6, Qwen3-VL-2B AWQ; fit check first |
+| [EXP-002](docs/experiments/EXP-002-vision-model.md) | P2: the photo straight into a vision model, no OCR. Which of four that fit in the 4.9 GB left beside the embedding model? | Qwen3.5-2B: all critical fields right on 48 % of GR-Synth (shipped: 22.5 %), 70 % of SROIE, 35 % of CORD; 2.4 s per receipt; fooled by 0.5 % of planted instructions. Two candidates failed the fit check, the 0.8B model the output gate |
+| [EXP-002b](docs/experiments/EXP-002b-whole-card.md) | With the embedding model on the CPU and the whole card for vision, does a larger model read better? | Defined, not run: Qwen3.5-4B, Qwen3.5-2B uncompressed, NuExtract3 |
 
 ## Known limits, from the first test on real receipts
 
@@ -87,7 +90,7 @@ experiments are scored as they were written.
 |---|---|---|
 | M1 | Backend core: extraction schema, Greek fiscal validators, per-field confidence | Done |
 | M2 | Evaluation harness, datasets, synthetic Greek receipt generator, v1 baseline | Done |
-| M3 | Pipeline strategies and experiment matrix on the GPU | P1 (OCR → text model) done: EXP-001, 001b, 001c. P2 (vision model) and P3 next |
+| M3 | Pipeline strategies and experiment matrix on the GPU | P1 (OCR → text model) done: EXP-001, 001b, 001c. P2 (vision model) done: EXP-002; larger models (EXP-002b) and P3 next |
 | M4 | Serving: extraction and embedding models together on 8 GB, multi-user load test | P1 confirmed through the API at 1–3 users: 2.4–2.8 s a receipt, GPU peak 7.47 of 8.0 GB; to repeat with the final model |
 | M5 | Mobile app (Expo, TypeScript) and API | Working on a phone over WireGuard (`v2.0.0-alpha.1`) |
 | Phase B | The assistant: embedding choice (EXP-004), search and questions over your receipts (EXP-005) | Planned |
@@ -139,6 +142,16 @@ Evaluate a strategy on a dataset. Every run writes a report (`summary.md`, `metr
 scripts/serve.sh start qwen35-2b-text --reserve-gb 2.6   # the text model on the GPU, room left for the OCR
 cd backend && APODIX_HOST=<WireGuard address> APODIX_API_TOKEN=<token> ../.venv/bin/python -m app.api
 ```
+
+To read with the vision model of EXP-002 instead (no OCR step):
+
+```bash
+scripts/serve.sh start qwen35-2b
+cd backend && APODIX_STRATEGY=vlm APODIX_LLM_MODEL=qwen35-2b \
+  APODIX_HOST=<WireGuard address> APODIX_API_TOKEN=<token> ../.venv/bin/python -m app.api
+```
+
+It becomes the default, or not, in ADR-0001 after EXP-003.
 
 The API listens only on the WireGuard address and every request needs the token. Building the Android app (a
 release APK, locally, no cloud account) is described in [`mobile/README.md`](mobile/README.md).
