@@ -182,3 +182,17 @@ def test_the_default_prompt_is_the_one_exp_001c_shipped(tmp_path, monkeypatch):
                         image_dir=tmp_path / "images")
     assert settings.prompt == "extract-v1-order" and settings.prompt in PROMPTS
     assert settings.salvage is False
+
+
+def test_the_vision_model_gets_the_configured_prompt(monkeypatch):
+    """The API must read with the prompt EXP-002 measured, not with the strategy's own default."""
+    from app.api import reader as reader_module
+    from app.api.settings import Settings
+
+    seen = {}
+    monkeypatch.setitem(reader_module.STRATEGIES, "vlm", lambda **kwargs: seen.update(kwargs))
+    reader = reader_module.Reader(Settings(api_token="t", strategy="vlm", llm_model="qwen35-2b"))
+    reader.strategy()
+    assert seen["prompt"] == "extract-v1-order" and seen["salvage"] is False
+    assert "ocr" not in seen
+    assert reader.describe()["prompt"] == "extract-v1-order"

@@ -18,6 +18,7 @@ from app.pipeline.confidence import ConfidenceReport, assess
 from app.pipeline.strategies import STRATEGIES, ExtractionResult
 
 NEEDS_OCR = {"ocr_llm", "vlm_crosscheck"}
+TAKES_PROMPT = {"ocr_llm", "vlm"}  # the strategies measured with a chosen prompt version (EXP-001c, EXP-002)
 INDEPENDENT_OCR = {"vlm_crosscheck"}  # the OCR is evidence beside the reading, not the model's input
 
 
@@ -58,7 +59,7 @@ class Reader:
                 kwargs: dict[str, Any] = {"model": s.llm_model, "base_url": s.llm_base_url}
                 if s.strategy in NEEDS_OCR:
                     kwargs["ocr"] = s.ocr
-                if s.strategy == "ocr_llm":
+                if s.strategy in TAKES_PROMPT:
                     kwargs |= {"prompt": s.prompt, "salvage": s.salvage}
                 self._strategy = STRATEGIES[s.strategy](**kwargs)
         return self._strategy
@@ -79,6 +80,6 @@ class Reader:
     def describe(self) -> dict[str, Any]:
         s = self.settings
         out = {"strategy": s.strategy, "ocr": s.ocr if s.strategy in NEEDS_OCR else None, "model": s.llm_model}
-        if s.strategy == "ocr_llm":
+        if s.strategy in TAKES_PROMPT:
             out |= {"prompt": s.prompt, "salvage": s.salvage}
         return out
