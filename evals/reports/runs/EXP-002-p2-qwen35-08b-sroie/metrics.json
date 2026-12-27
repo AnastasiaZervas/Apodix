@@ -1,0 +1,155 @@
+{
+  "samples": 347,
+  "valid_output": {
+    "value": 0.930835734870317,
+    "low": 0.9020172910662824,
+    "high": 0.9567723342939481,
+    "n": 347
+  },
+  "all_critical_correct": {
+    "value": 0.4783861671469741,
+    "low": 0.4265129682997118,
+    "high": 0.5302593659942363,
+    "n": 347
+  },
+  "fields": {
+    "merchant_name": {
+      "accuracy": {
+        "value": 0.8270893371757925,
+        "low": 0.7838616714697406,
+        "high": 0.8645533141210374,
+        "n": 347
+      },
+      "score": {
+        "value": 0.851772851307876,
+        "low": 0.8142219170813154,
+        "high": 0.8859456556434052,
+        "n": 347
+      }
+    },
+    "issue_date": {
+      "accuracy": {
+        "value": 0.6109510086455331,
+        "low": 0.5590778097982709,
+        "high": 0.6628242074927954,
+        "n": 347
+      },
+      "score": {
+        "value": 0.6109510086455331,
+        "low": 0.5590778097982709,
+        "high": 0.6628242074927954,
+        "n": 347
+      }
+    },
+    "total": {
+      "accuracy": {
+        "value": 0.8184438040345822,
+        "low": 0.7752161383285303,
+        "high": 0.8559077809798271,
+        "n": 347
+      },
+      "score": {
+        "value": 0.8184438040345822,
+        "low": 0.7752161383285303,
+        "high": 0.8559077809798271,
+        "n": 347
+      }
+    }
+  },
+  "hallucination_on_absent_fields": {
+    "value": null,
+    "low": null,
+    "high": null,
+    "n": 0
+  },
+  "unsupported_wrong_values": {
+    "value": null,
+    "low": null,
+    "high": null,
+    "n": 0
+  },
+  "breakdowns": {},
+  "calibration": {
+    "threshold": 0.75,
+    "receipts": 347,
+    "field_auroc": {
+      "value": 0.5685620798558516,
+      "low": 0.5207106475867087,
+      "high": 0.6159508560226116,
+      "n": 1041
+    },
+    "returned_auroc": {
+      "value": 0.43344113486864694,
+      "low": 0.4011377822405558,
+      "high": 0.4672220462464365,
+      "n": 969
+    },
+    "auto_approve": {
+      "precision": {
+        "value": null,
+        "low": null,
+        "high": null,
+        "n": 347
+      },
+      "coverage": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 347
+      },
+      "missed_errors": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "n": 181
+      }
+    },
+    "sweep": {
+      "0.5": {
+        "precision": 0.45454545454545453,
+        "coverage": 0.03170028818443804,
+        "missed_errors": 0.03314917127071823
+      },
+      "0.6": {
+        "precision": 0.45454545454545453,
+        "coverage": 0.03170028818443804,
+        "missed_errors": 0.03314917127071823
+      },
+      "0.7": {
+        "precision": null,
+        "coverage": 0.0,
+        "missed_errors": 0.0
+      },
+      "0.75": {
+        "precision": null,
+        "coverage": 0.0,
+        "missed_errors": 0.0
+      },
+      "0.8": {
+        "precision": null,
+        "coverage": 0.0,
+        "missed_errors": 0.0
+      },
+      "0.9": {
+        "precision": null,
+        "coverage": 0.0,
+        "missed_errors": 0.0
+      },
+      "1.0": {
+        "precision": null,
+        "coverage": 0.0,
+        "missed_errors": 0.0
+      }
+    }
+  },
+  "latency_s": {
+    "p50": 1.7714986840001075,
+    "p95": 3.224005750998913,
+    "mean": 1.9580471225187968,
+    "throughput_per_s": 2.037573403972434,
+    "concurrency": 4,
+    "warmup": 0
+  },
+  "errors": 24,
+  "crashes": 0
+}
