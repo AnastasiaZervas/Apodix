@@ -18,6 +18,13 @@ from app.pipeline.confidence import ConfidenceReport, assess
 from app.pipeline.strategies import STRATEGIES, ExtractionResult
 
 NEEDS_OCR = {"ocr_llm", "vlm_crosscheck"}
+TAKES_PROMPT = {"ocr_llm", "vlm"}  # the strategies measured with a chosen prompt version (EXP-001c, EXP-002)
+INDEPENDENT_OCR = {"vlm_crosscheck"}  # the OCR is evidence beside the reading, not the model's input
+
+
+def ocr_is_independent(pipeline: dict[str, Any] | None) -> bool:
+    """Whether a stored receipt's transcript confirms its reading (see app.pipeline.confidence)."""
+    return (pipeline or {}).get("strategy") in INDEPENDENT_OCR
 
 
 def clean_photo(raw: bytes, max_side: int = 2400) -> bytes:
@@ -52,7 +59,7 @@ class Reader:
                 kwargs: dict[str, Any] = {"model": s.llm_model, "base_url": s.llm_base_url}
                 if s.strategy in NEEDS_OCR:
                     kwargs["ocr"] = s.ocr
-                if s.strategy == "ocr_llm":
+                if s.strategy in TAKES_PROMPT:
                     kwargs |= {"prompt": s.prompt, "salvage": s.salvage}
                 self._strategy = STRATEGIES[s.strategy](**kwargs)
         return self._strategy
@@ -62,8 +69,10 @@ class Reader:
         result = self.strategy().extract(photo)
         report = None
         if result.extraction is not None:
-            evidence = result.evidence_text if result.evidence_text is not None else result.ocr_text
-            report = assess(result.extraction, ocr_text=evidence, second_pass=result.second_pass)
+            independent = result.evidence_text is not None
+            evidence = result.evidence_text if independent else result.ocr_text
+            report = assess(result.extraction, ocr_text=evidence, ocr_independent=independent,
+                            second_pass=result.second_pass)
         timings = {k: result.usage[k] for k in ("ocr_s", "llm_s") if k in result.usage}
         timings["total_s"] = round(time.perf_counter() - t0, 4)
         return result, report, timings
@@ -71,6 +80,6 @@ class Reader:
     def describe(self) -> dict[str, Any]:
         s = self.settings
         out = {"strategy": s.strategy, "ocr": s.ocr if s.strategy in NEEDS_OCR else None, "model": s.llm_model}
-        if s.strategy == "ocr_llm":
+        if s.strategy in TAKES_PROMPT:
             out |= {"prompt": s.prompt, "salvage": s.salvage}
         return out

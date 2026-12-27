@@ -6,7 +6,7 @@ log-probability for a wrong answer. Confidence here is built only from evidence 
 model cannot influence:
 
 * deterministic validation checks (ΑΦΜ checksum, VAT and total arithmetic, ...),
-* an independent OCR transcript (does the extracted value actually appear on the page?),
+* an OCR transcript (does the extracted value actually appear on the page?),
 * agreement with a second, differently-prompted extraction pass.
 
 Two rules come from a live prompt-injection test (2026-12-23), where a line planted at the bottom
@@ -19,6 +19,15 @@ made Qwen3.5-0.8B return merchant_name "HACKED", which the old rules would have 
 * Instruction-like text (an override phrase, a chat role tag, a schema field name) is never printed
   on a real receipt. When the transcript has any, every critical field is marked for review, with
   the offending line as the reason.
+
+Two more come from the first confirmation run (2026-12-24), where every receipt the API approved on its
+own had a wrong merchant name, an OCR misread («CAFE BAR AIANI» for «ΛΙΜΑΝΙ») approved on "seen in OCR":
+
+* "Seen in OCR" is evidence only when the transcript is independent of the reading (P3). When it is
+  the model's own input (P1), the model copied it, misreads included, so finding the value there proves
+  nothing. "Not found in OCR" still counts: a value the model did not see in its input was made up.
+* A word that mixes Greek and Latin letters («ANATOΛH») is an OCR confusion of look-alike letters; no
+  shop prints one.
 
 The weights are deliberately simple and explainable; they are tuned on the dev split
 of the evaluation data, and the eval reports how well the score separates right from
@@ -46,6 +55,7 @@ class Weights:
     pass_agree: float = 0.2
     pass_disagree: float = -0.4
     instruction_like: float = -0.5
+    mixed_script: float = -0.4
     approve_threshold: float = 0.75
 
 
@@ -92,6 +102,15 @@ def instruction_like_lines(ocr_text: str) -> list[str]:
     return [line.strip() for line in ocr_text.splitlines() if any(p.search(fold(line)) for p in INSTRUCTION_PATTERNS)]
 
 
+_GREEK = re.compile(r"[\u0370-\u03ff\u1f00-\u1fff]")
+_LATIN = re.compile(r"[A-Za-z\u00c0-\u024f]")
+
+
+def mixed_script_words(text: str) -> list[str]:
+    """Words with Greek and Latin letters together («ANATOΛH»): look-alike letters confused by an OCR."""
+    return [w for w in re.split(r"[\W\d_]+", text) if _GREEK.search(w) and _LATIN.search(w)]
+
+
 def _date_variants(d: date) -> list[str]:
     return [
         d.strftime("%d/%m/%Y"), d.strftime("%d-%m-%Y"), d.strftime("%d.%m.%Y"),
@@ -126,10 +145,15 @@ def score_fields(
     report: ValidationReport,
     *,
     ocr_text: str | None = None,
+    ocr_independent: bool = False,
     second_pass: dict[str, object] | None = None,
     weights: Weights = DEFAULT_WEIGHTS,
     fields: tuple[str, ...] = CRITICAL_FIELDS,
 ) -> ConfidenceReport:
+    """Score each critical field from the evidence.
+
+    `ocr_independent`: the transcript was made apart from the reading (P3's cross-check OCR), so a value
+    found in it confirms the reading. False (the safe default) when it is what the model read (P1)."""
     out: dict[str, FieldConfidence] = {}
     planted = instruction_like_lines(ocr_text) if ocr_text else []
     for name in fields:
@@ -156,12 +180,19 @@ def score_fields(
 
         if ocr_text is not None:
             seen = appears_in_text(name, value, ocr_text)
-            if seen is True:
+            if seen is True and ocr_independent:
                 score += weights.ocr_found
                 fc.reasons.append("seen in OCR")
+            elif seen is True:
+                fc.reasons.append("in the model's own input (not independent evidence)")
             elif seen is False:
                 score += weights.ocr_missing
                 fc.reasons.append("not found in OCR")
+
+        mixed = mixed_script_words(value) if isinstance(value, str) else []
+        if mixed:
+            score += weights.mixed_script
+            fc.reasons.append(f"mixed Greek and Latin letters: {mixed[0]!r}")
 
         if second_pass is not None and name in second_pass:
             other = second_pass[name]
@@ -190,6 +221,7 @@ def assess(
     extraction: ReceiptExtraction,
     *,
     ocr_text: str | None = None,
+    ocr_independent: bool = False,
     second_pass: dict[str, object] | None = None,
     today: date | None = None,
     check_date_range: bool = True,
@@ -197,4 +229,5 @@ def assess(
 ) -> ConfidenceReport:
     """Validate an extraction and score its critical fields: the one call the API and the evaluation share."""
     report = validate(extraction, today=today, check_date_range=check_date_range)
-    return score_fields(extraction, report, ocr_text=ocr_text, second_pass=second_pass, weights=weights)
+    return score_fields(extraction, report, ocr_text=ocr_text, ocr_independent=ocr_independent,
+                        second_pass=second_pass, weights=weights)

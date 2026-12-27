@@ -63,7 +63,8 @@ def test_resource_peaks_come_from_the_containers_cgroup(monkeypatch, tmp_path):
     (scope / "memory.max").write_text(str(6 * 1024**3))
     monkeypatch.setattr(serve, "docker", lambda *a, **k: type("R", (), {"stdout": "abc123\n"})())
     monkeypatch.setattr(serve, "gpu_memory_gb", lambda: (8.0, 1.25))
-    assert serve.resource_peaks(root=tmp_path) == {"ram_peak_gb": 3.5, "ram_limit_gb": 6.0, "gpu_used_gb": 6.75}
+    assert serve.resource_peaks(root=tmp_path) == {"ram_peak_gb": 3.5, "ram_limit_gb": 6.0, "gpu_used_gb": 6.75,
+                                                   "kv_cache_tokens": None, "kv_max_concurrency": None}
     monkeypatch.setattr(serve, "docker", lambda *a, **k: type("R", (), {"stdout": ""})())  # nothing running
     assert serve.resource_peaks(root=tmp_path)["ram_peak_gb"] is None
 
@@ -206,6 +207,30 @@ def test_the_latency_probe_takes_the_same_receipts_from_every_degradation_level(
     assert run_matrix.probe_id("EXP-001", "ocr-x", smoke=False) == "EXP-001-ocr-x-latency"
 
 
+def test_the_load_probe_is_set_per_experiment_and_never_runs_without_a_latency_probe():
+    m = {"load_users": [2, 3]}
+    assert run_matrix.load_users({"id": "p2-a"}, m) == [2, 3]
+    assert run_matrix.load_users({"id": "p2-a", "load_users": [3]}, m) == [3]
+    assert run_matrix.load_users({"id": "sec-a", "latency_probe": False}, m) == []
+    assert run_matrix.load_users({"id": "p1-a"}, {}) == []  # EXP-001 has none
+    assert run_matrix.load_id("EXP-002", "p2-a", 3, smoke=True) == "EXP-002-p2-a-load3-smoke"
+
+
+def test_the_users_table_has_one_row_per_number_of_users(tmp_path):
+    from evals import summarize_experiment as summ
+
+    x = summ.Experiment("EXP-002", smoke=False, root=tmp_path)
+    rid = run_matrix.load_id("EXP-002", "p2-qwen35-2b", 3, smoke=False)
+    (tmp_path / rid).mkdir()
+    (tmp_path / rid / "latency.json").write_text(json.dumps(
+        {"n": 40, "p50": 2.5, "p50_ci": [2.4, 2.6], "p95": 4.0, "p95_ci": [3.5, 4.5], "users": 3}), encoding="utf-8")
+    (tmp_path / rid / "metrics.json").write_text(json.dumps(
+        {"errors": 0, "latency_s": {"throughput_per_s": 1.1}}), encoding="utf-8")
+    text = summ.users_table(x)
+    assert "| `p2-qwen35-2b` | 3 | 2.50 [2.40, 2.60] | 4.00 [3.50, 4.50] | 1.10 | 0 | – |" in text
+    assert "| `p2-qwen35-2b` | 1 | – |" in text and "sec-injection" not in text
+
+
 def test_end_to_end_adds_the_ocr_time_to_the_model_time_per_receipt(tmp_path, monkeypatch):
     monkeypatch.setattr(run_matrix, "REPORTS_ROOT", tmp_path)
     for rid, lat in (("E-ocr-a-latency", {"x": 0.5, "y": 1.5}), ("E-p1-a-latency", {"x": 2.0, "y": 3.0})):
@@ -241,3 +266,14 @@ def test_the_fingerprint_names_every_commit_the_reports_came_from(tmp_path):
         out.mkdir()
         (out / "config.json").write_text(json.dumps({"git": {"commit": commit, "dirty": False}}))
     assert summ.code_versions(x) == f"`{'a' * 12}` (2 reports), `{'b' * 12}` (1 report)"
+
+
+def test_the_kv_cache_pool_is_read_from_the_server_log():
+    """EXP-002's fit check: whether three receipts fit is read from vLLM's own count, not estimated."""
+    from scripts import serve
+
+    log = ("INFO 12-24 21:03:11 [kv_cache_utils.py:1087] GPU KV cache size: 14,592 tokens\n"
+           "INFO 12-24 21:03:11 [kv_cache_utils.py:1091] Maximum concurrency for 6,144 tokens per request: 2.38x\n")
+    assert serve.kv_capacity(log) == {"kv_cache_tokens": 14592, "kv_max_concurrency": 2.38}
+    assert serve.kv_capacity("no such lines") == {"kv_cache_tokens": None, "kv_max_concurrency": None}
+

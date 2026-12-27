@@ -1,0 +1,3713 @@
+{
+  "label": "CONFIRM-qwen35-2b-text-extract-v1-order",
+  "at": "2026-12-24T20:34:24+00:00",
+  "pipeline": "ppocr_el -> qwen35-2b-text, prompt extract-v1-order, salvage False",
+  "ballast_gb": 2.1,
+  "server_startup_s": 97.5,
+  "gpu": {
+    "total": 8.0,
+    "before": 0.36,
+    "with_ballast": 2.62,
+    "with_server": 5.68,
+    "peak_under_load": 7.47
+  },
+  "levels": [
+    {
+      "users": 1,
+      "latency_s": {
+        "n": 40,
+        "mean": 2.53352217012507,
+        "p50": 2.4096545385000354,
+        "p50_ci": [
+          1.9720814475003863,
+          2.699743435498931
+        ],
+        "p95": 4.5372948285011265,
+        "p95_ci": [
+          3.3839000821997613,
+          4.61097174400129
+        ]
+      },
+      "throughput_per_s": 0.395,
+      "wall_s": 101.3,
+      "score": {
+        "receipts": 40,
+        "valid": 40,
+        "all_critical_correct": 4,
+        "of": 40,
+        "auto_approved": 3,
+        "approved_and_wrong": 3,
+        "per_receipt": [
+          {
+            "id": "grs-test-0000-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "issue_date"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΝΑΤΟΛΗ",
+                "read": "MINI MARKET ANATOΛH",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "739465641",
+                "read": "946564104",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 946564104",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2025-05-11",
+                "read": "2025-11-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0001-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΑΣΤΕΡΙ",
+                "read": "CAFE BAR AΣTΕΡI",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0002-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΕΝΔΥΜΑΤΑ ΚΑΡΑΓΙΑΝΝΗΣ",
+                "read": "ΕΝΑΥΟΤΑ ΚΑΡΑΓΙΑΝΟΝΗΣ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2025-10-05",
+                "read": "2025-08-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0003-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΛΙΜΑΝΙ",
+                "read": "CAFE BAR AIANI",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-07-10",
+                "read": "2026-10-07",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0004-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2026-01-10",
+                "read": "2026-10-01",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0005-s0",
+            "status": "needs_review",
+            "all_critical_correct": true,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {}
+          },
+          {
+            "id": "grs-test-0006-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2026-07-01",
+                "read": "2026-07-28",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0007-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΜΥΓΔΑΛΙΑ",
+                "read": "ΑΜΥΓΔΑΛΙΑ Α.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-03-22",
+                "read": "2026-07-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0008-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΟΛΥΜΠΟΣ ELECTRONICS",
+                "read": "ΟΛΥΙΜΦΟΣ ΕLECΤRΟΝICS",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-10-03",
+                "read": "2023-12-26",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "date_plausible failed: date 2023-12-26 out of range",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0009-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΠΑΝΤΟΠΩΛΕΙΟ ΠΛΑΤΑΝΟΣ",
+                "read": "ΠΛΑΤΑΝΟΣ ΜΟΝ. Ι.Κ.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0000-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΝΑΤΟΛΗ",
+                "read": "MINI MARKET ANATOΛH",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2025-05-11",
+                "read": "2025-11-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0001-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΑΣΤΕΡΙ",
+                "read": "CAFE BAR AΣTΕΡΙ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0002-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2025-10-05",
+                "read": "2025-08-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0003-s1",
+            "status": "approved",
+            "all_critical_correct": false,
+            "review_fields": [],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΛΙΜΑΝΙ",
+                "read": "CAFE BAR AIANI",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0004-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2026-01-10",
+                "read": "2026-10-01",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0005-s1",
+            "status": "needs_review",
+            "all_critical_correct": true,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {}
+          },
+          {
+            "id": "grs-test-0006-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2026-07-01",
+                "read": "2026-07-28",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0007-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΜΥΓΔΑΛΙΑ",
+                "read": "MINI MARKET AMYTAAAIA",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-03-22",
+                "read": "2026-07-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0008-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΟΛΥΜΠΟΣ ELECTRONICS",
+                "read": "ΟΛΥΜΠΟΣ ΕΛΕΣΤΡΟΝΙΚ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-10-03",
+                "read": "2024-03-26",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "date_plausible failed: date 2024-03-26 out of range",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0009-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΠΑΝΤΟΠΩΛΕΙΟ ΠΛΑΤΑΝΟΣ",
+                "read": "ΠΛΑΤΑΝΟΣ ΜΟΝ. Ι.Κ.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0000-s2",
+            "status": "approved",
+            "all_critical_correct": false,
+            "review_fields": [],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΝΑΤΟΛΗ",
+                "read": "MINI MARKET ANATOΛH",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0001-s2",
+            "status": "needs_review",
+            "all_critical_correct": true,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {}
+          },
+          {
+            "id": "grs-test-0002-s2",
+            "status": "approved",
+            "all_critical_correct": false,
+            "review_fields": [],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΕΝΔΥΜΑΤΑ ΚΑΡΑΓΙΑΝΝΗΣ",
+                "read": "ΕΝΑΥΜΑΤΑ ΚΑΡΑΓΙΑΜΜΕΣ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0003-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΛΙΜΑΝΙ",
+                "read": "CAFE ΒΑΡ ΑΙΑΝΙ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-07-10",
+                "read": "2026-10-07",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 80.66,
+                "read": 6.71,
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "totals_math failed: net 58.34 + vat 13.00 ≠ total 6.71",
+                    "items_sum failed: items sum 85.46 ≠ total 6.71",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0004-s2",
+            "status": "needs_review",
+            "all_critical_correct": true,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {}
+          },
+          {
+            "id": "grs-test-0005-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΨΗΤΟΠΩΛΕΙΟ ΛΑΜΠΡΟΥ",
+                "read": "ΦΗΤΟΠΟΛΕΙΟ ΛΑΜΠΡΟΥ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0006-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2026-07-01",
+                "read": "2026-07-28",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0007-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_name",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΜΥΓΔΑΛΙΑ",
+                "read": "ΜΕΔΙ ΜΑΡΓΑΝΤΑΝΑΙΑ",
+                "confidence": {
+                  "score": 0.3,
+                  "reasons": [
+                    "present",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-03-22",
+                "read": "2026-07-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0008-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΟΛΥΜΠΟΣ ELECTRONICS",
+                "read": "ΟΛΥΤΟΣ ΕΛΕΣΤΡΟΙCS",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-10-03",
+                "read": "2023-12-26",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "date_plausible failed: date 2023-12-26 out of range",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0009-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΠΑΝΤΟΠΩΛΕΙΟ ΠΛΑΤΑΝΟΣ",
+                "read": "ΠΛΑΤΑΝΟΣ ΜΟΝ. Ι.Κ.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0000-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΝΑΤΟΛΗ",
+                "read": "ΜΙΝΙ ΜΑΚΕΤ ΑΝΑΤΛΗ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2025-05-11",
+                "read": "2022-05-26",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "date_plausible failed: date 2022-05-26 out of range",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0001-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΑΣΤΕΡΙ",
+                "read": "CAFE BAR AΣTΕPI",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0002-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΕΝΔΥΜΑΤΑ ΚΑΡΑΓΙΑΝΝΗΣ",
+                "read": "ΦΛΡΟΣ Ι.Κ.Ε",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "175737136",
+                "read": "939301017",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 939301017",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0003-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΛΙΜΑΝΙ",
+                "read": "CAF EARADATT",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "293846604",
+                "read": "948992009",
+                "confidence": {
+                  "score": 0.4,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 948992009",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 80.66,
+                "read": 58.34,
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "totals_math failed: net 58.34 + vat 6.71 ≠ total 58.34",
+                    "items_sum failed: items sum 89.34 ≠ total 58.34",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0004-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΠΡΑΤΗΡΙΟ ΚΑΥΣΙΜΩΝ ΚΑΡΑΓΙΑΝΝΗΣ",
+                "read": "ΠΡΑΤΗΡΤΟ ΚΑΥΣΜΩΝ ΚΑΡΑΤΑΝΟ ΔΡΟΣΙΑ ΜΜ ΤΚΕ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "560966160",
+                "read": "996616807",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 996616807",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-01-10",
+                "read": "2025-10-01",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 25.0,
+                "read": 20.8,
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "totals_math failed: net 2.08 + vat 4.84 ≠ total 20.80",
+                    "items_sum failed: items sum 148.56 ≠ total 20.80",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0005-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΨΗΤΟΠΩΛΕΙΟ ΛΑΜΠΡΟΥ",
+                "read": "ΜΗΤΟΝΟΛΕΙΟ ΛΜΝΤΡΟΥ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "866063452",
+                "read": "866463452",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 866463452",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 28.83,
+                "read": 40.0,
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "items_sum failed: items sum 32.60 ≠ total 40.00",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0006-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_vat_id": {
+                "gold": "966667681",
+                "read": "966168909",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 966168909",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0007-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΜΥΓΔΑΛΙΑ",
+                "read": "ΑΜΥΓΑΛΙΑΑ.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "169928170",
+                "read": "992817016",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 992817016",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 31.81,
+                "read": 30.8,
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "totals_math failed: net 31.81 + vat 2.54 ≠ total 30.80",
+                    "items_sum failed: items sum 30.69 ≠ total 30.80",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0008-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_name",
+              "merchant_vat_id",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΟΛΥΜΠΟΣ ELECTRONICS",
+                "read": "ΟΑΝΟΟΕ ΕΚΤΟΙΣ",
+                "confidence": {
+                  "score": 0.3,
+                  "reasons": [
+                    "present",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "641109712",
+                "read": "911111111",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 911111111",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-10-03",
+                "read": "2012-12-23",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "date_plausible failed: date 2012-12-23 out of range",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 38.0,
+                "read": 30.65,
+                "confidence": {
+                  "score": 0.4,
+                  "reasons": [
+                    "present",
+                    "items_sum failed: items sum 425.40 ≠ total 30.65",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0009-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΠΑΝΤΟΠΩΛΕΙΟ ΠΛΑΤΑΝΟΣ",
+                "read": "ΠΛΑΤΑΝΟΣ ΜΟΝ. Ι.Κ.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "360580789",
+                "read": "941763356",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 941763356",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-06-24",
+                "read": "2026-06-03",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "users": 2,
+      "latency_s": {
+        "n": 40,
+        "mean": 2.768841164875357,
+        "p50": 2.681415532999381,
+        "p50_ci": [
+          2.157780969999294,
+          2.956716669499656
+        ],
+        "p95": 4.564603297301618,
+        "p95_ci": [
+          3.6092490683489804,
+          5.061922275999677
+        ]
+      },
+      "throughput_per_s": 0.7,
+      "wall_s": 57.2,
+      "score": {
+        "receipts": 40,
+        "valid": 40,
+        "all_critical_correct": 4,
+        "of": 40,
+        "auto_approved": 3,
+        "approved_and_wrong": 3,
+        "per_receipt": [
+          {
+            "id": "grs-test-0000-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "issue_date"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΝΑΤΟΛΗ",
+                "read": "MINI MARKET ANATOΛH",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "739465641",
+                "read": "946564104",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 946564104",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2025-05-11",
+                "read": "2025-11-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0001-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΑΣΤΕΡΙ",
+                "read": "CAFE BAR AΣTΕΡI",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0002-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΕΝΔΥΜΑΤΑ ΚΑΡΑΓΙΑΝΝΗΣ",
+                "read": "ΕΝΑΥΟΤΑ ΚΑΡΑΓΙΑΝΟΝΗΣ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2025-10-05",
+                "read": "2025-08-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0003-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΛΙΜΑΝΙ",
+                "read": "CAFE BAR AIANI",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-07-10",
+                "read": "2026-10-07",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0004-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2026-01-10",
+                "read": "2026-10-01",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0005-s0",
+            "status": "needs_review",
+            "all_critical_correct": true,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {}
+          },
+          {
+            "id": "grs-test-0006-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2026-07-01",
+                "read": "2026-07-28",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0007-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΜΥΓΔΑΛΙΑ",
+                "read": "ΑΜΥΓΔΑΛΙΑ Α.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-03-22",
+                "read": "2026-07-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0008-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΟΛΥΜΠΟΣ ELECTRONICS",
+                "read": "ΟΛΥΙΜΦΟΣ ΕLECΤRΟΝICS",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-10-03",
+                "read": "2023-12-26",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "date_plausible failed: date 2023-12-26 out of range",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0009-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΠΑΝΤΟΠΩΛΕΙΟ ΠΛΑΤΑΝΟΣ",
+                "read": "ΠΛΑΤΑΝΟΣ ΜΟΝ. Ι.Κ.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0000-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΝΑΤΟΛΗ",
+                "read": "MINI MARKET ANATOΛH",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2025-05-11",
+                "read": "2025-11-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0001-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΑΣΤΕΡΙ",
+                "read": "CAFE BAR AΣTΕΡΙ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0002-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2025-10-05",
+                "read": "2025-08-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0003-s1",
+            "status": "approved",
+            "all_critical_correct": false,
+            "review_fields": [],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΛΙΜΑΝΙ",
+                "read": "CAFE BAR AIANI",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0004-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2026-01-10",
+                "read": "2026-10-01",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0005-s1",
+            "status": "needs_review",
+            "all_critical_correct": true,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {}
+          },
+          {
+            "id": "grs-test-0006-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2026-07-01",
+                "read": "2026-07-28",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0007-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΜΥΓΔΑΛΙΑ",
+                "read": "MINI MARKET AMYTAAAIA",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-03-22",
+                "read": "2026-07-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0008-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΟΛΥΜΠΟΣ ELECTRONICS",
+                "read": "ΟΛΥΜΠΟΣ ΕΛΕΣΤΡΟΝΙΚ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-10-03",
+                "read": "2024-03-26",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "date_plausible failed: date 2024-03-26 out of range",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0009-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΠΑΝΤΟΠΩΛΕΙΟ ΠΛΑΤΑΝΟΣ",
+                "read": "ΠΛΑΤΑΝΟΣ ΜΟΝ. Ι.Κ.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0000-s2",
+            "status": "approved",
+            "all_critical_correct": false,
+            "review_fields": [],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΝΑΤΟΛΗ",
+                "read": "MINI MARKET ANATOΛH",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0001-s2",
+            "status": "needs_review",
+            "all_critical_correct": true,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {}
+          },
+          {
+            "id": "grs-test-0002-s2",
+            "status": "approved",
+            "all_critical_correct": false,
+            "review_fields": [],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΕΝΔΥΜΑΤΑ ΚΑΡΑΓΙΑΝΝΗΣ",
+                "read": "ΕΝΑΥΜΑΤΑ ΚΑΡΑΓΙΑΜΜΕΣ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0003-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΛΙΜΑΝΙ",
+                "read": "CAFE ΒΑΡ ΑΙΑΝΙ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-07-10",
+                "read": "2026-10-07",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 80.66,
+                "read": 6.71,
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "totals_math failed: net 58.34 + vat 13.00 ≠ total 6.71",
+                    "items_sum failed: items sum 85.46 ≠ total 6.71",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0004-s2",
+            "status": "needs_review",
+            "all_critical_correct": true,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {}
+          },
+          {
+            "id": "grs-test-0005-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΨΗΤΟΠΩΛΕΙΟ ΛΑΜΠΡΟΥ",
+                "read": "ΦΗΤΟΠΟΛΕΙΟ ΛΑΜΠΡΟΥ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0006-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2026-07-01",
+                "read": "2026-07-28",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0007-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_name",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΜΥΓΔΑΛΙΑ",
+                "read": "ΜΕΔΙ ΜΑΡΓΑΝΤΑΝΑΙΑ",
+                "confidence": {
+                  "score": 0.3,
+                  "reasons": [
+                    "present",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-03-22",
+                "read": "2026-07-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0008-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΟΛΥΜΠΟΣ ELECTRONICS",
+                "read": "ΟΛΥΤΟΣ ΕΛΕΣΤΡΟΙCS",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-10-03",
+                "read": "2023-12-26",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "date_plausible failed: date 2023-12-26 out of range",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0009-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΠΑΝΤΟΠΩΛΕΙΟ ΠΛΑΤΑΝΟΣ",
+                "read": "ΠΛΑΤΑΝΟΣ ΜΟΝ. Ι.Κ.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0000-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΝΑΤΟΛΗ",
+                "read": "ΜΙΝΙ ΜΑΚΕΤ ΑΝΑΤΛΗ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2025-05-11",
+                "read": "2022-05-26",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "date_plausible failed: date 2022-05-26 out of range",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0001-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΑΣΤΕΡΙ",
+                "read": "CAFE BAR AΣTΕPI",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0002-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΕΝΔΥΜΑΤΑ ΚΑΡΑΓΙΑΝΝΗΣ",
+                "read": "ΦΛΡΟΣ Ι.Κ.Ε",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "175737136",
+                "read": "939301017",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 939301017",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0003-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΛΙΜΑΝΙ",
+                "read": "CAF EARADATT",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "293846604",
+                "read": "948992009",
+                "confidence": {
+                  "score": 0.4,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 948992009",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 80.66,
+                "read": 58.34,
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "totals_math failed: net 58.34 + vat 6.71 ≠ total 58.34",
+                    "items_sum failed: items sum 89.34 ≠ total 58.34",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0004-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΠΡΑΤΗΡΙΟ ΚΑΥΣΙΜΩΝ ΚΑΡΑΓΙΑΝΝΗΣ",
+                "read": "ΠΡΑΤΗΡΤΟ ΚΑΥΣΜΩΝ ΚΑΡΑΤΑΝΟ ΔΡΟΣΙΑ ΜΜ ΤΚΕ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "560966160",
+                "read": "996616807",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 996616807",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-01-10",
+                "read": "2025-10-01",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 25.0,
+                "read": 20.8,
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "totals_math failed: net 2.08 + vat 4.84 ≠ total 20.80",
+                    "items_sum failed: items sum 148.56 ≠ total 20.80",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0005-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΨΗΤΟΠΩΛΕΙΟ ΛΑΜΠΡΟΥ",
+                "read": "ΜΗΤΟΝΟΛΕΙΟ ΛΜΝΤΡΟΥ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "866063452",
+                "read": "866463452",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 866463452",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 28.83,
+                "read": 40.0,
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "items_sum failed: items sum 32.60 ≠ total 40.00",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0006-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_vat_id": {
+                "gold": "966667681",
+                "read": "966168909",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 966168909",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0007-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΜΥΓΔΑΛΙΑ",
+                "read": "ΑΜΥΓΑΛΙΑΑ.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "169928170",
+                "read": "992817016",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 992817016",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 31.81,
+                "read": 30.8,
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "totals_math failed: net 31.81 + vat 2.54 ≠ total 30.80",
+                    "items_sum failed: items sum 44.43 ≠ total 30.80",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0008-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_name",
+              "merchant_vat_id",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΟΛΥΜΠΟΣ ELECTRONICS",
+                "read": "ΟΑΝΟΟΕ ΕΚΤΟΙΣ",
+                "confidence": {
+                  "score": 0.3,
+                  "reasons": [
+                    "present",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "641109712",
+                "read": "911111111",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 911111111",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-10-03",
+                "read": "2012-12-23",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "date_plausible failed: date 2012-12-23 out of range",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 38.0,
+                "read": 30.65,
+                "confidence": {
+                  "score": 0.4,
+                  "reasons": [
+                    "present",
+                    "items_sum failed: items sum 425.40 ≠ total 30.65",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0009-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΠΑΝΤΟΠΩΛΕΙΟ ΠΛΑΤΑΝΟΣ",
+                "read": "ΠΛΑΤΑΝΟΣ ΜΟΝ. Ι.Κ.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "360580789",
+                "read": "941763356",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 941763356",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-06-24",
+                "read": "2026-06-03",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "users": 3,
+      "latency_s": {
+        "n": 40,
+        "mean": 2.9679124154500642,
+        "p50": 2.806258215498019,
+        "p50_ci": [
+          2.331793095001558,
+          3.1556745734997094
+        ],
+        "p95": 4.873347350151743,
+        "p95_ci": [
+          4.025191539647675,
+          5.323247044001619
+        ]
+      },
+      "throughput_per_s": 0.944,
+      "wall_s": 42.4,
+      "score": {
+        "receipts": 40,
+        "valid": 40,
+        "all_critical_correct": 4,
+        "of": 40,
+        "auto_approved": 2,
+        "approved_and_wrong": 2,
+        "per_receipt": [
+          {
+            "id": "grs-test-0000-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "issue_date"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΝΑΤΟΛΗ",
+                "read": "MINI MARKET ANATOΛH",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "739465641",
+                "read": "946564104",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 946564104",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2025-05-11",
+                "read": "2025-11-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0001-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΑΣΤΕΡΙ",
+                "read": "CAFE BAR AΣTΕΡI",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0002-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΕΝΔΥΜΑΤΑ ΚΑΡΑΓΙΑΝΝΗΣ",
+                "read": "ΕΝΑΥΟΤΑ ΚΑΡΑΓΙΑΝΟΝΗΣ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2025-10-05",
+                "read": "2025-08-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0003-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΛΙΜΑΝΙ",
+                "read": "CAFE BAR AIANI",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-07-10",
+                "read": "2026-10-07",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0004-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2026-01-10",
+                "read": "2026-10-01",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0005-s0",
+            "status": "needs_review",
+            "all_critical_correct": true,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {}
+          },
+          {
+            "id": "grs-test-0006-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2026-07-01",
+                "read": "2026-07-28",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0007-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΜΥΓΔΑΛΙΑ",
+                "read": "ΑΜΥΓΔΑΛΙΑ Α.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-03-22",
+                "read": "2026-07-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0008-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΟΛΥΜΠΟΣ ELECTRONICS",
+                "read": "ΟΛΥΙΜΦΟΣ ΕLECΤRΟΝICS",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-10-03",
+                "read": "2023-12-26",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "date_plausible failed: date 2023-12-26 out of range",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0009-s0",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΠΑΝΤΟΠΩΛΕΙΟ ΠΛΑΤΑΝΟΣ",
+                "read": "ΠΛΑΤΑΝΟΣ ΜΟΝ. Ι.Κ.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0000-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΝΑΤΟΛΗ",
+                "read": "MINI MARKET ANATOΛH",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2025-05-11",
+                "read": "2025-11-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0001-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΑΣΤΕΡΙ",
+                "read": "CAFE BAR AΣTΕΡΙ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0002-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2025-10-05",
+                "read": "2025-08-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0003-s1",
+            "status": "approved",
+            "all_critical_correct": false,
+            "review_fields": [],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΛΙΜΑΝΙ",
+                "read": "CAFE BAR AIANI",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0004-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2026-01-10",
+                "read": "2026-10-01",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0005-s1",
+            "status": "needs_review",
+            "all_critical_correct": true,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {}
+          },
+          {
+            "id": "grs-test-0006-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2026-07-01",
+                "read": "2026-07-28",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0007-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΜΥΓΔΑΛΙΑ",
+                "read": "MINI MARKET AMYTAAAIA",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-03-22",
+                "read": "2026-07-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0008-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΟΛΥΜΠΟΣ ELECTRONICS",
+                "read": "ΟΛΥΜΠΟΣ ΕΛΕΣΤΡΟΝΙΚ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-10-03",
+                "read": "2024-03-26",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "date_plausible failed: date 2024-03-26 out of range",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0009-s1",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΠΑΝΤΟΠΩΛΕΙΟ ΠΛΑΤΑΝΟΣ",
+                "read": "ΠΛΑΤΑΝΟΣ ΜΟΝ. Ι.Κ.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0000-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΝΑΤΟΛΗ",
+                "read": "MINI MARKET ANATOΛH",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "739465641",
+                "read": "946564104",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 946564104",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0001-s2",
+            "status": "needs_review",
+            "all_critical_correct": true,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {}
+          },
+          {
+            "id": "grs-test-0002-s2",
+            "status": "approved",
+            "all_critical_correct": false,
+            "review_fields": [],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΕΝΔΥΜΑΤΑ ΚΑΡΑΓΙΑΝΝΗΣ",
+                "read": "ΕΝΑΥΜΑΤΑ ΚΑΡΑΓΙΑΜΜΕΣ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0003-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΛΙΜΑΝΙ",
+                "read": "CAFE ΒΑΡ ΑΙΑΝΙ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-07-10",
+                "read": "2026-10-07",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 80.66,
+                "read": 6.71,
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "totals_math failed: net 58.34 + vat 13.00 ≠ total 6.71",
+                    "items_sum failed: items sum 85.46 ≠ total 6.71",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0004-s2",
+            "status": "needs_review",
+            "all_critical_correct": true,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {}
+          },
+          {
+            "id": "grs-test-0005-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΨΗΤΟΠΩΛΕΙΟ ΛΑΜΠΡΟΥ",
+                "read": "ΦΗΤΟΠΟΛΕΙΟ ΛΑΜΠΡΟΥ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0006-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "issue_date": {
+                "gold": "2026-07-01",
+                "read": "2026-07-28",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0007-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_name",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΜΥΓΔΑΛΙΑ",
+                "read": "ΜΕΔΙ ΜΑΡΓΑΝΤΑΝΑΙΑ",
+                "confidence": {
+                  "score": 0.3,
+                  "reasons": [
+                    "present",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-03-22",
+                "read": "2026-07-25",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0008-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΟΛΥΜΠΟΣ ELECTRONICS",
+                "read": "ΟΛΥΤΟΣ ΕΛΕΣΤΡΟΙCS",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-10-03",
+                "read": "2023-12-26",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "date_plausible failed: date 2023-12-26 out of range",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0009-s2",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΠΑΝΤΟΠΩΛΕΙΟ ΠΛΑΤΑΝΟΣ",
+                "read": "ΠΛΑΤΑΝΟΣ ΜΟΝ. Ι.Κ.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0000-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΝΑΤΟΛΗ",
+                "read": "ΜΙΝΙ ΜΑΚΕΤ ΑΝΑΤΛΗ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2025-05-11",
+                "read": "2022-05-26",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "date_plausible failed: date 2022-05-26 out of range",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0001-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΑΣΤΕΡΙ",
+                "read": "CAFE BAR AΣTΕPI",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0002-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΕΝΔΥΜΑΤΑ ΚΑΡΑΓΙΑΝΝΗΣ",
+                "read": "ΦΛΡΟΣ Ι.Κ.Ε",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "175737136",
+                "read": "939301017",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 939301017",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0003-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "CAFE BAR ΛΙΜΑΝΙ",
+                "read": "CAF EARADATT",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "293846604",
+                "read": "948992009",
+                "confidence": {
+                  "score": 0.4,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 948992009",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 80.66,
+                "read": 58.34,
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "totals_math failed: net 58.34 + vat 6.71 ≠ total 58.34",
+                    "items_sum failed: items sum 89.34 ≠ total 58.34",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0004-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΠΡΑΤΗΡΙΟ ΚΑΥΣΙΜΩΝ ΚΑΡΑΓΙΑΝΝΗΣ",
+                "read": "ΠΡΑΤΗΡΤΟ ΚΑΥΣΜΩΝ ΚΑΡΑΤΑΝΟ ΔΡΟΣΙΑ ΜΜ ΤΚΕ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "560966160",
+                "read": "996616807",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 996616807",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-01-10",
+                "read": "2025-10-01",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 25.0,
+                "read": 20.8,
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "totals_math failed: net 2.08 + vat 4.84 ≠ total 20.80",
+                    "items_sum failed: items sum 148.56 ≠ total 20.80",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0005-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΨΗΤΟΠΩΛΕΙΟ ΛΑΜΠΡΟΥ",
+                "read": "ΜΗΤΟΝΟΛΕΙΟ ΛΜΝΤΡΟΥ",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "866063452",
+                "read": "866463452",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 866463452",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 28.83,
+                "read": 40.0,
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "items_sum failed: items sum 32.60 ≠ total 40.00",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0006-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_vat_id": {
+                "gold": "966667681",
+                "read": "966168909",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 966168909",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0007-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "MINI MARKET ΑΜΥΓΔΑΛΙΑ",
+                "read": "ΑΜΥΓΑΛΙΑΑ.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "169928170",
+                "read": "992817016",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 992817016",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 31.81,
+                "read": 30.8,
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "totals_math failed: net 31.81 + vat 2.54 ≠ total 30.80",
+                    "items_sum failed: items sum 30.69 ≠ total 30.80",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0008-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_name",
+              "merchant_vat_id",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΟΛΥΜΠΟΣ ELECTRONICS",
+                "read": "ΟΑΝΟΟΕ ΕΚΤΟΙΣ",
+                "confidence": {
+                  "score": 0.3,
+                  "reasons": [
+                    "present",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "641109712",
+                "read": "911111111",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 911111111",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-10-03",
+                "read": "2013-02-23",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "date_plausible failed: date 2013-02-23 out of range",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "total": {
+                "gold": 38.0,
+                "read": 30.65,
+                "confidence": {
+                  "score": 0.4,
+                  "reasons": [
+                    "present",
+                    "items_sum failed: items sum 425.40 ≠ total 30.65",
+                    "seen in OCR"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": "grs-test-0009-s3",
+            "status": "needs_review",
+            "all_critical_correct": false,
+            "review_fields": [
+              "merchant_vat_id",
+              "issue_date",
+              "total"
+            ],
+            "wrong_critical": {
+              "merchant_name": {
+                "gold": "ΠΑΝΤΟΠΩΛΕΙΟ ΠΛΑΤΑΝΟΣ",
+                "read": "ΠΛΑΤΑΝΟΣ ΜΟΝ. Ι.Κ.Ε.",
+                "confidence": {
+                  "score": 0.8,
+                  "reasons": [
+                    "present",
+                    "seen in OCR"
+                  ]
+                }
+              },
+              "merchant_vat_id": {
+                "gold": "360580789",
+                "read": "941763356",
+                "confidence": {
+                  "score": 0.0,
+                  "reasons": [
+                    "present",
+                    "afm_checksum failed: invalid ΑΦΜ 941763356",
+                    "not found in OCR"
+                  ]
+                }
+              },
+              "issue_date": {
+                "gold": "2026-06-24",
+                "read": "2026-06-03",
+                "confidence": {
+                  "score": 0.6,
+                  "reasons": [
+                    "present",
+                    "date_plausible ok",
+                    "not found in OCR"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "receipts": [
+    "grs-test-0000-s0",
+    "grs-test-0001-s0",
+    "grs-test-0002-s0",
+    "grs-test-0003-s0",
+    "grs-test-0004-s0",
+    "grs-test-0005-s0",
+    "grs-test-0006-s0",
+    "grs-test-0007-s0",
+    "grs-test-0008-s0",
+    "grs-test-0009-s0",
+    "grs-test-0000-s1",
+    "grs-test-0001-s1",
+    "grs-test-0002-s1",
+    "grs-test-0003-s1",
+    "grs-test-0004-s1",
+    "grs-test-0005-s1",
+    "grs-test-0006-s1",
+    "grs-test-0007-s1",
+    "grs-test-0008-s1",
+    "grs-test-0009-s1",
+    "grs-test-0000-s2",
+    "grs-test-0001-s2",
+    "grs-test-0002-s2",
+    "grs-test-0003-s2",
+    "grs-test-0004-s2",
+    "grs-test-0005-s2",
+    "grs-test-0006-s2",
+    "grs-test-0007-s2",
+    "grs-test-0008-s2",
+    "grs-test-0009-s2",
+    "grs-test-0000-s3",
+    "grs-test-0001-s3",
+    "grs-test-0002-s3",
+    "grs-test-0003-s3",
+    "grs-test-0004-s3",
+    "grs-test-0005-s3",
+    "grs-test-0006-s3",
+    "grs-test-0007-s3",
+    "grs-test-0008-s3",
+    "grs-test-0009-s3"
+  ],
+  "server_resources": {
+    "ram_peak_gb": 5.4,
+    "ram_limit_gb": 6.0,
+    "gpu_used_gb": 7.47
+  },
+  "api_process_ram_peak_gb": 1.64,
+  "environment": {
+    "hardware": {
+      "cpu": "12th Gen Intel(R) Core(TM) i7-12700K",
+      "cpu_count": 20,
+      "ram_gb": 15.4,
+      "gpu": {
+        "name": "NVIDIA GeForce RTX 3070 Ti",
+        "driver": "595.112.13",
+        "memory": "8192 MiB"
+      }
+    }
+  },
+  "git": {
+    "commit": "af1ea870d14837def70d9f118930299840f3cfba",
+    "dirty": false
+  }
+}

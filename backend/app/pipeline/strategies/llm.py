@@ -17,7 +17,7 @@ from typing import Any
 from app.llm.client import LlmClient, make_client
 from app.llm.images import DEFAULT_MAX_SIDE, prepare_image
 from app.llm.parse import parse_extraction
-from app.llm.prompts import PROMPT_VERSION, guided_schema, image_messages
+from app.llm.prompts import PROMPT_VERSION, guided_schema, image_messages, system_prompt
 from app.pipeline.strategies.base import ExtractionResult
 from app.schemas import Category
 
@@ -77,18 +77,21 @@ class VlmStrategy:
     name = "vlm"
 
     def __init__(self, client: LlmClient | None = None, *, max_side: int = DEFAULT_MAX_SIDE, guided: bool = True,
-                 **llm: Any):
+                 prompt: str = PROMPT_VERSION, salvage: bool = False, **llm: Any):
+        system_prompt(prompt)  # an unknown version fails here, not on the first receipt
         self.client = _client(client, llm)
         self.max_side = max_side
         self.guided = guided
+        self.prompt, self.salvage = prompt, salvage
 
     def extract(self, image: bytes) -> ExtractionResult:
         url, info = prepare_image(image, self.max_side)
-        return run_extraction(self.client, image_messages(url), guided=self.guided, usage=info)
+        return run_extraction(self.client, image_messages(url, self.prompt), guided=self.guided, usage=info,
+                              prompt=self.prompt, salvage=self.salvage)
 
     def describe(self) -> dict[str, Any]:
-        return {"name": self.name, "prompt_version": PROMPT_VERSION, "max_side": self.max_side,
-                "guided_json": self.guided, "llm": self.client.describe()}
+        return {"name": self.name, "prompt_version": self.prompt, "salvage": self.salvage,
+                "max_side": self.max_side, "guided_json": self.guided, "llm": self.client.describe()}
 
 
 # NuExtract's template language: leaf values name the type of the value to extract.

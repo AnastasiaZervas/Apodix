@@ -1,0 +1,9 @@
+{
+  "profile": "qwen35-2b",
+  "ram_peak_gb": 6.0,
+  "ram_limit_gb": 6.0,
+  "gpu_used_gb": 4.13,
+  "kv_cache_tokens": 26726,
+  "kv_max_concurrency": 4.35,
+  "startup_s": 109.5
+}

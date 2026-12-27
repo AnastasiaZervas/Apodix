@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Planned. The stack is confirmed after the results of [EXP-002](EXP-002-vision-model.md). |
+| **Status** | Planned. EXP-002's reader is Qwen3.5-2B (48.0 % of GR-Synth test receipts fully right); [EXP-002b](EXP-002b-whole-card.md) may still replace it. The stack is confirmed after that. |
 | **Configuration** | `evals/experiments/EXP-003.yaml` (created when the stack is confirmed) |
 | **Question** | Can every critical field get a confidence score that tells which receipts can be accepted without a human look, and how many receipts can be auto-approved at a given precision? |
 | **Inputs** | The winning VLM of EXP-002 and the best CPU OCR engine of EXP-001 |

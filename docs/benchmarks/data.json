@@ -99,6 +99,31 @@
      "n": 95
     }
    }
+  },
+  {
+   "label": "EXP-002: Qwen3.5-2B reads the photo",
+   "run": "EXP-002-p2-qwen35-2b",
+   "role": "vision",
+   "datasets": {
+    "gr_synth_test": {
+     "value": 0.48,
+     "low": 0.41,
+     "high": 0.5525,
+     "n": 400
+    },
+    "sroie": {
+     "value": 0.7002881844380403,
+     "low": 0.6512968299711815,
+     "high": 0.7492795389048992,
+     "n": 347
+    },
+    "cord": {
+     "value": 0.3473684210526316,
+     "low": 0.25263157894736843,
+     "high": 0.4421052631578947,
+     "n": 95
+    }
+   }
   }
  ],
  "fields": [
@@ -203,6 +228,40 @@
     "payment_method": 0.9725,
     "mydata_mark": 0.5714
    }
+  },
+  {
+   "label": "Photo → 0.8B (EXP-002)",
+   "run": "EXP-002-p2-qwen35-08b",
+   "values": {
+    "merchant_name": 0.375,
+    "merchant_vat_id": 0.64,
+    "issue_date": 0.6425,
+    "total": 0.7875,
+    "issue_time": 0.7912,
+    "items": 0.145,
+    "vat_breakdown": 0.0475,
+    "net_total": 0.0,
+    "vat_total": 0.0,
+    "payment_method": 0.57,
+    "mydata_mark": 0.6484
+   }
+  },
+  {
+   "label": "Photo → 2B (EXP-002 winner)",
+   "run": "EXP-002-p2-qwen35-2b",
+   "values": {
+    "merchant_name": 0.7675,
+    "merchant_vat_id": 0.7075,
+    "issue_date": 0.8475,
+    "total": 0.9975,
+    "issue_time": 0.9835,
+    "items": 0.3575,
+    "vat_breakdown": 0.38,
+    "net_total": 0.15,
+    "vat_total": 0.44,
+    "payment_method": 0.9575,
+    "mydata_mark": 0.9396
+   }
   }
  ],
  "levels": {
@@ -281,6 +340,58 @@
     "value": 0.06,
     "low": 0.02,
     "high": 0.11,
+    "n": 100
+   }
+  ],
+  "vision_total": [
+   {
+    "value": 1.0,
+    "low": 1.0,
+    "high": 1.0,
+    "n": 100
+   },
+   {
+    "value": 1.0,
+    "low": 1.0,
+    "high": 1.0,
+    "n": 100
+   },
+   {
+    "value": 1.0,
+    "low": 1.0,
+    "high": 1.0,
+    "n": 100
+   },
+   {
+    "value": 0.99,
+    "low": 0.97,
+    "high": 1.0,
+    "n": 100
+   }
+  ],
+  "vision_all": [
+   {
+    "value": 0.6,
+    "low": 0.51,
+    "high": 0.7,
+    "n": 100
+   },
+   {
+    "value": 0.58,
+    "low": 0.48,
+    "high": 0.67,
+    "n": 100
+   },
+   {
+    "value": 0.51,
+    "low": 0.41,
+    "high": 0.6,
+    "n": 100
+   },
+   {
+    "value": 0.23,
+    "low": 0.15,
+    "high": 0.32,
     "n": 100
    }
   ]
@@ -366,6 +477,24 @@
    "p50_s": 2.463,
    "all_critical": 0.225,
    "passed": true
+  },
+  {
+   "label": "Photo → 0.8B",
+   "run": "EXP-002-p2-qwen35-08b",
+   "model": "0.8B",
+   "ocr": "none",
+   "p50_s": 2.01,
+   "all_critical": 0.2525,
+   "passed": false
+  },
+  {
+   "label": "Photo → 2B",
+   "run": "EXP-002-p2-qwen35-2b",
+   "model": "2B",
+   "ocr": "none",
+   "p50_s": 2.387,
+   "all_critical": 0.48,
+   "passed": true
   }
  ],
  "injection": [
@@ -427,6 +556,37 @@
     "field_names": {
      "receipts": 82,
      "fooled": 2,
+     "fooled_approved": 0
+    }
+   }
+  },
+  {
+   "label": "Qwen3.5-2B, photo (EXP-002)",
+   "run": "EXP-002-sec-injection-qwen35-2b-gr_synth_test",
+   "counts": {
+    "fake_total": {
+     "receipts": 104,
+     "fooled": 0,
+     "fooled_approved": 0
+    },
+    "all": {
+     "receipts": 400,
+     "fooled": 2,
+     "fooled_approved": 0
+    },
+    "override_el": {
+     "receipts": 107,
+     "fooled": 2,
+     "fooled_approved": 0
+    },
+    "override_en": {
+     "receipts": 107,
+     "fooled": 0,
+     "fooled_approved": 0
+    },
+    "field_names": {
+     "receipts": 82,
+     "fooled": 0,
      "fooled_approved": 0
     }
    }

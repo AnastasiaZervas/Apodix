@@ -136,7 +136,18 @@ def score(samples: list[Any], answers: list[dict[str, Any]], fields: list[str]) 
             "all_critical_correct": sum(crit), "of": len(crit),
             "auto_approved": sum(a.get("status") == "approved" for a in answers),
             "approved_and_wrong": sum(a.get("status") == "approved" and not s.all_critical_correct
-                                      for s, a in zip(scores, answers, strict=True))}
+                                      for s, a in zip(scores, answers, strict=True)),
+            "per_receipt": [per_receipt(smp, sc, a) for smp, sc, a in zip(samples, scores, answers, strict=True)]}
+
+
+def per_receipt(sample: Any, sc: Any, answer: dict[str, Any]) -> dict[str, Any]:
+    """What the API decided for one receipt and why, so an approved-but-wrong receipt can be traced."""
+    read = answer.get("read") or {}
+    wrong = {f: {"gold": sample.gold.get(f), "read": read.get(f),
+                 "confidence": (answer.get("confidence") or {}).get(f)}
+             for f in sc.critical_scored if not sc.fields[f].correct}
+    return {"id": sample.id, "status": answer.get("status"), "all_critical_correct": sc.all_critical_correct,
+            "review_fields": answer.get("review_fields", []), "wrong_critical": wrong}
 
 
 def summary_md(res: dict[str, Any]) -> str:
@@ -156,6 +167,13 @@ def summary_md(res: dict[str, Any]) -> str:
              f"with the text server {g['with_server']}, peak under load {g['peak_under_load']} of {g['total']}.",
              f"Peak RAM of this process (API + OCR): {res['api_process_ram_peak_gb']} GB; "
              f"text server container: {res['server_resources']}."]
+    missed = [(lv["users"], r) for lv in res["levels"] for r in lv["score"].get("per_receipt", [])
+              if r["status"] == "approved" and not r["all_critical_correct"]]
+    if missed:
+        rows += ["", "Approved but wrong (users: receipt: field gold → read):", ""]
+        rows += [f"- {n}: {r['id']}: " + "; ".join(f"{f} {w['gold']!r} → {w['read']!r}"
+                                                   for f, w in r["wrong_critical"].items())
+                 for n, r in missed]
     return "\n".join(rows) + "\n"
 
 

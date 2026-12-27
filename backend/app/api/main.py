@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 
 from app.api.db import Receipt, make_session_factory
-from app.api.reader import Reader, clean_photo
+from app.api.reader import Reader, clean_photo, ocr_is_independent
 from app.api.settings import Settings
 from app.pipeline.confidence import ConfidenceReport, assess
 from app.schemas import CheckedExtraction, ReceiptExtraction
@@ -169,7 +169,8 @@ def create_app(settings: Settings | None = None, reader: Reader | None = None) -
         except ValidationError as exc:
             detail = exc.errors(include_url=False, include_context=False)  # the context holds exceptions, not JSON
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail) from exc
-        report = assess(extraction, ocr_text=r.ocr_text)  # the checks run again on the corrected receipt
+        # The checks run again on the corrected receipt.
+        report = assess(extraction, ocr_text=r.ocr_text, ocr_independent=ocr_is_independent(r.pipeline))
         if patch.fields:
             r.corrected = extraction.model_dump(mode="json")
         r.confidence, r.review_fields, r.warnings = _confidence(report), report.review_fields, report.warnings

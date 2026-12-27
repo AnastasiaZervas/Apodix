@@ -1,0 +1,32 @@
+# EXP-002b (P2, the whole card): the vision models that only fit when nothing else is on the GPU.
+#
+#   python evals/run_matrix.py --experiment EXP-002b --dry-run
+#   python evals/run_matrix.py --experiment EXP-002b --smoke      # the fit check
+#   python evals/run_matrix.py --experiment EXP-002b
+#
+# An extension of EXP-002, defined after its results (2026-12-27): the assistant's embedding model moves to the
+# CPU (llama.cpp), so the vision model gets the whole card. No --reserve-gb: serve.py's default keeps 0.5 GB
+# free for the desktop, which leaves vLLM about 7.1 GB. The model to beat is EXP-002's winner, Qwen3.5-2B AWQ,
+# with the same datasets and prompt. More memory changes nothing for a model that already fits, so the 2B AWQ
+# is not run again.
+
+experiment: EXP-002b
+datasets: [gr_synth_dev, gr_synth_test, sroie, cord]
+workers: 4
+load_users: [2, 3]
+
+stages:
+  # Qwen3.5-4B, AWQ 4-bit (3.8 GiB): twice the size of the winner, same family
+  - id: p2-qwen35-4b
+    serve: qwen35-4b
+    strategy: vlm
+    params: {prompt: extract-v1-order}
+  # Qwen3.5-2B, bf16 (4.2 GiB): the winner without compression
+  - id: p2-qwen35-2b-bf16
+    serve: qwen35-2b-bf16
+    strategy: vlm
+    params: {prompt: extract-v1-order}
+  # NuExtract3 (5.1 GiB): Qwen3.5-4B fine-tuned by NuMind for documents to JSON; takes a template, not a prompt
+  - id: p2-nuextract3
+    serve: nuextract3
+    strategy: vlm_nuextract
