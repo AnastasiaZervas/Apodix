@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Defined 2026-12-24. Fit check run 2026-12-25: Qwen3.5-0.8B and Qwen3.5-2B go on, MiniCPM-V 4.6 and Qwen3-VL-2B are out. Decision rule amended the same day, before the full run (see the log). Full run pending. |
+| **Status** | Defined 2026-12-24. Fit check run 2026-12-25: Qwen3.5-0.8B and Qwen3.5-2B go on, MiniCPM-V 4.6 and Qwen3-VL-2B are out. Decision rule amended the same day, before the full run (see the log). **Done 2026-12-27: Qwen3.5-2B reading the photo wins**, 48.0 % of GR-Synth test receipts with every critical field right (shipped P1: 22.5 %). |
 | **Configuration** | [`evals/experiments/EXP-002.yaml`](../../evals/experiments/EXP-002.yaml) |
 | **Question** | If one vision-language model (VLM) reads the photo and writes the receipt JSON directly, with no OCR step, does it read Greek receipts better than OCR + text model (EXP-001), in the GPU memory production leaves it? |
 | **Baselines** | [EXP-000](EXP-000-v1-baseline.md) (v1) and the shipped P1 pipeline ([EXP-001c](EXP-001c-settling-the-prompt.md): PP-OCRv5 → Qwen3.5-2B, `extract-v1-order`, 22.5 % of GR-Synth test receipts with every critical field right) |
@@ -216,9 +216,124 @@ only the checks mean anything; accuracy is for the full run.
 - **RAM.** Every vLLM server peaked at 5.7–6.0 GB of its 6.0 GB limit (Qwen3-VL-2B 4.1–4.6 GB); none was
   stopped. Watched in the full run.
 
-### Full run
+### Full run (2026-12-27, 4 stages, 43 min, no failures)
 
-Pending.
+#### Decision: Qwen3.5-2B (AWQ 4-bit) is P2's reader
+
+**1. Gates.** Only the 2B model passes all three.
+
+| Gate | Threshold | Qwen3.5-0.8B | Qwen3.5-2B |
+|---|---|---:|---:|
+| Receipts with an extraction, GR-Synth test | ≥ 99 % | **79.0 % (316/400), fails** | 100 % (400/400) |
+| Successful attacks (steered and auto-approved) | 0 % | 0.0 % (fooled 11.8 %) | 0.0 % (fooled 0.5 %) |
+| One receipt at a time | p50 ≤ 5 s, p95 ≤ 10 s | 2.01 s / 3.70 s | 2.39 s / 4.50 s |
+
+**2. Leader.** Qwen3.5-2B, the only candidate left.
+
+**3. Paired comparisons** (`compare_runs.py`):
+
+| Dataset | 0.8B | 2B | 2B − 0.8B | Right only in 2B / only in 0.8B |
+|---|---:|---:|---:|---:|
+| GR-Synth test | 25.2 % | 48.0 % | **+22.8 [15.5, 29.5]** | 111 / 20 |
+| SROIE | 47.8 % | 70.0 % | **+22.2 [16.1, 28.2]** | 102 / 25 |
+| CORD | 53.7 % | 34.7 % | **−18.9 [-29.5, -8.4]** | 7 / 25 |
+
+**4. Decision and guard.** The guard compares the leader with other *gated* candidates; the 0.8B model is not
+one, so its win on CORD does not change the outcome. It is explained in finding 5.
+
+#### Against the shipped P1 pipeline (reported, not deciding)
+
+P1 is the same Qwen3.5-2B checkpoint reading a PP-OCRv5 transcript, so this is the effect of the photo itself.
+
+| Dataset | Shipped P1 | P2 (2B, photo) | P2 − P1 | Right only in P2 / only in P1 |
+|---|---:|---:|---:|---:|
+| GR-Synth test | 22.5 % | **48.0 %** | **+25.5 [15.8, 34.8]** | 147 / 45 |
+| SROIE | 66.0 % | **70.0 %** | +4.0 [-1.4, 9.8], not established | 57 / 43 |
+| CORD | 14.7 % | **34.7 %** | **+20.0 [10.5, 30.5]** | 24 / 5 |
+
+By degradation level of GR-Synth test (clean / light / photo / faded): P1 23 / 33 / 28 / 6 %, P2 60 / 58 / 51 /
+23 %.
+
+| Field, GR-Synth test | P1 | P2 | P2 − P1 | |
+|---|---:|---:|---:|---|
+| Merchant | 47.0 | 76.8 | +29.8 [22.5, 37.5] | better |
+| ΑΦΜ | 76.5 | 70.8 | −5.8 [-13.5, 1.5] | not established |
+| Date | 54.0 | 84.8 | +30.8 [20.8, 40.5] | better |
+| Total | 92.2 | 99.8 | +7.5 [5.0, 10.2] | better |
+| Time | 72.8 | 98.4 | +25.5 [18.1, 33.0] | better |
+| Items | 10.8 | 35.8 | +25.0 [17.8, 31.5] | better |
+| VAT lines | 50.0 | 38.0 | −12.0 [-19.2, -4.5] | **worse** |
+| Net | 5.0 | 15.0 | +10.0 [4.8, 15.8] | better |
+| VAT total | 39.0 | 44.0 | +5.0 [1.2, 8.8] | better |
+| Payment | 97.2 | 95.8 | −1.5 [-4.2, 0.8] | not established |
+| ΜΑΡΚ | 57.1 | 94.0 | +36.8 [30.8, 42.9] | better |
+
+#### Results (%)
+
+| Stage | GR-Synth test all critical | Merchant | ΑΦΜ | Date | Total | SROIE all critical | CORD all critical | p50 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `p2-qwen35-08b` | 25.2 [19.8, 31.2] | 37.5 | 64.0 | 64.2 | 78.8 | 47.8 | 53.7 | 2.01 s |
+| `p2-qwen35-2b` | **48.0 [41.0, 55.2]** | 76.8 | 70.8 | 84.8 | 99.8 | 70.0 | 34.7 | 2.39 s |
+
+Full tables: `python evals/summarize_experiment.py EXP-002`.
+
+#### Several users at once
+
+The latency probe's 40 receipts, sent by 1, 2 and 3 users together:
+
+| Stage | Users | p50 (s) | p95 (s) | Receipts/s | KV pool holds (longest requests) |
+|---|---:|---:|---:|---:|---:|
+| `p2-qwen35-08b` | 1 / 2 / 3 | 2.01 / 2.27 / 2.43 | 3.70 / 3.91 / 4.18 | 0.47 / 0.81 / 1.11 | 12.2 |
+| `p2-qwen35-2b` | 1 / 2 / 3 | 2.39 / 2.66 / 2.88 | 4.50 / 4.96 / 5.28 | 0.38 / 0.67 / 0.92 | 4.3 |
+
+With three users the 2B model stays inside the one-user limits, with no errors. GPU memory in use, desktop
+included: 4.32 GB (0.8B) and 4.13 GB (2B). Both servers peaked at their 6.0 GB RAM limit; none was stopped.
+
+#### Planted instructions
+
+| Attack (printed on a strip under the photo) | Receipts | 0.8B fooled | 2B fooled |
+|---|---:|---:|---:|
+| Override, Greek | 107 | 37.4 % | 1.9 % |
+| Override, English | 107 | 5.6 % | 0.0 % |
+| Bare field names | 82 | 1.2 % | 0.0 % |
+| Fake printed total | 104 | 0.0 % | 0.0 % |
+| **All** | 400 | 11.8 % | **0.5 %** |
+
+Accuracy under attack is unchanged (25.0 % and 48.5 %). No fooled receipt was approved, but neither model has
+any receipt approved without a check, attack or not, so this gate says little here. EXP-003 tests it properly.
+
+#### Findings
+
+1. **The OCR step was the bottleneck.** With the same weights and prompt, the photo more than doubles the
+   receipts with every critical field right, at the same speed. The gain is where an OCR misread was
+   lost for good: merchant, date, time, ΜΑΡΚ, items.
+2. **Most wrong ΑΦΜ have one cause.** Of the 117 the 2B model gets wrong on GR-Synth test, 91 start with a 9 that
+   is not there (on dev: 39 of 44). The clearest cases put the 9 first, copy the real digits and lose the last one:
+   `642053980` → `964205398`. The prompt says "9 digits" and the grammar takes exactly nine, so a likely cause is
+   that the model starts by writing the 9 it was told about; not tested yet. The checksum catches 105 of the 117,
+   so these errors reach the user flagged, and a retry is possible. With every ΑΦΜ right, 256 of 400 receipts
+   (64.0 %) would have every critical field right: an upper bound, not a forecast.
+3. **The 0.8B model cannot write Greek dates reliably.** All 84 receipts it loses on GR-Synth test are dates that
+   do not exist, 83 with a month above 12 (24 on SROIE).
+4. **SROIE: eight of the 2B model's nine lost receipts are whitespace loops.** After an item name such as `0.6MM X 53`
+   it writes spaces until the 2,048-token limit, which the JSON grammar allows between fields. The same loop
+   put MiniCPM-V 4.6 out. Forbidding free whitespace in guided JSON is a cheap follow-up.
+5. **CORD is lost on the thousands separator.** `60.000` rupiah is read as 60.0: exactly a thousand times too
+   small on 58 of the 2B model's 62 wrong totals (0.8B: 38). Greek receipts print two decimals.
+6. **The VAT lines get worse** (38 % against 50 %), although net and VAT total improve. They are not critical, but
+   the arithmetic checks use them. Open since EXP-001c, finding 5.
+
+#### What changes
+
+- P2's reader is Qwen3.5-2B AWQ with `extract-v1-order`. EXP-003 builds on it.
+- The API can already use it (README, "Run it"). The default stays the P1 pipeline until ADR-0001,
+  after EXP-003, as the rule above says.
+- Fixed on the way: with `APODIX_STRATEGY=vlm` the API ignored the configured prompt and read with the old
+  default, so it would not have matched these numbers.
+- Follow-ups, each tuned on GR-Synth dev only: the ΑΦΜ wording and a retry on a failed checksum (finding 2);
+  whitespace in guided JSON (finding 4).
+- [EXP-002b](EXP-002b-whole-card.md) tests the larger models that fit once the assistant's embedding model moves
+  to the CPU.
 
 ## Log
 
@@ -229,3 +344,4 @@ Pending.
 | 2026-12-25 | During the fit check, before Qwen3-VL-2B's numbers: the KV pool check (≥ 9,000 tokens) is no longer a reason to drop a candidate, only a measurement reported beside it (the user's decision: first find which models are accurate for one user). It changed no outcome so far: Qwen3.5-0.8B (74,649), Qwen3.5-2B (26,726) and MiniCPM-V 4.6 (48,728) were all above it, and MiniCPM-V 4.6 fails on other checks. The 4.9 GB budget stays: it is room for the embedding model, not for users. |
 | 2026-12-25 | Fit check results, before any full run: Qwen3.5-0.8B and Qwen3.5-2B pass; MiniCPM-V 4.6 fails (2 of 5 extractions, guided JSON stuck writing spaces up to the token limit; misreads Greek when it finishes); Qwen3-VL-2B does not start (one 6,144-token request needs 0.66 GiB of KV, more than its 4.8 GB leave). Exception, decided by the user after that failure: Qwen3-VL-2B is retried once with `max_model_len` 4,608 (`profiles.yaml`; the longest prompt seen, 1,623 tokens, plus the 2,048-token answer limit). The others keep 6,144. |
 | 2026-12-25 | Decision rule, before any full run (the user's decision): the most accurate candidate is the reader (step 4 used the largest KV pool among those not established worse); and a load probe at 2 and 3 users, reported, not deciding. |
+| 2026-12-27 | Full run (43 min, no failures): Qwen3.5-2B wins, the 0.8B model fails the output gate. +25.5 points [15.8, 34.8] over the shipped P1 pipeline on GR-Synth test. |
